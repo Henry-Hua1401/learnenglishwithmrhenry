@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>A1 English Communication - Learning & Speaking Portal</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .waveform-bar { transition: height 0.1s ease; }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.8; }
+      50% { transform: scale(1.1); opacity: 0.4; }
+      100% { transform: scale(0.95); opacity: 0.8; }
+    }
+    .recording-pulse { animation: pulse-ring 1.5s infinite ease-in-out; }
+
+    /* Gamified 3D Tactile Button */
+    .btn-3d {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+    }
+    .btn-3d:active {
+      transform: translateY(2px);
+    }
+
+    /* Soft Glow Pulse when it's Student's turn to speak */
+    @keyframes speak-glow {
+      0%, 100% {
+        box-shadow: 0 0 12px rgba(244, 63, 94, 0.45), 0 0 26px rgba(251, 191, 36, 0.28);
+      }
+      50% {
+        box-shadow: 0 0 22px rgba(244, 63, 94, 0.78), 0 0 42px rgba(251, 191, 36, 0.55);
+      }
+    }
+    .speak-glow-btn {
+      animation: speak-glow 2s infinite ease-in-out;
+    }
+
+    /* Smooth Station Transition */
+    @keyframes station-enter {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .station-animate {
+      animation: station-enter 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Circular SVG Progress Ring */
+    .progress-ring-circle {
+      transition: stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- PROTOCOL DETECTOR BANNER (Shown ONLY when opened via file://) -->
+  <div id="file-protocol-alert" class="hidden bg-amber-400 text-slate-950 px-4 py-2.5 text-xs sm:text-sm font-semibold shadow-md border-b border-amber-500">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+        <span>Bạn đang mở file trực tiếp (<code>file://</code>). Để trình duyệt <strong>ghi nhớ vĩnh viễn quyền Microphone không bao giờ hỏi lại</strong>, vui lòng mở bằng <strong>Mo_Ung_Dung_Hoc_Tap.bat</strong> (chạy trên <code>http://localhost:8080/</code>).</span>
+      </div>
+      <a href="http://localhost:8080/" class="px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold whitespace-nowrap shadow transition flex items-center gap-1.5">
+        <span>Vào http://localhost:8080</span> <i class="fa-solid fa-arrow-right"></i>
+      </a>
+    </div>
+  </div>
+
+  <!-- TOP NAVBAR -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3 cursor-pointer" onclick="navigate('home')">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-blue-500/20">
+          <i class="fa-solid fa-microphone-lines"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">A1 Communication Portal</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">Speak Now 1 & English Vocab in Use</p>
+        </div>
+      </div>
+
+      <!-- Navigation & User Status -->
+      <div class="flex items-center space-x-2 sm:space-x-3">
+        <!-- Gamification XP & Streak Pill -->
+        <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-800 shadow-sm">
+          <span class="flex items-center gap-1 text-amber-600"><i class="fa-solid fa-bolt"></i> <span id="nav-xp">0</span> XP</span>
+          <span class="text-amber-300">|</span>
+          <span class="flex items-center gap-1 text-orange-600"><i class="fa-solid fa-fire"></i> <span id="nav-streak">1</span> ngày</span>
+        </div>
+
+        <!-- Microphone Permanent Permission Badge / Button -->
+        <button onclick="requestMicrophoneOnce()" id="mic-perm-status" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer" title="Kiểm tra & Cấp quyền Micro 1 lần cho toàn bộ buổi học">
+          <i id="mic-perm-icon" class="fa-solid fa-microphone text-emerald-600"></i>
+          <span id="mic-perm-text">Micro: Đang kiểm tra...</span>
+        </button>
+
+        <div id="student-badge" class="hidden items-center space-x-2 bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-full text-xs font-bold border border-emerald-200">
+          <i class="fa-solid fa-user-check"></i>
+          <span id="student-name-display">Học viên</span>
+          <button onclick="logoutStudent()" title="Đổi thông tin" class="text-slate-400 hover:text-red-500 ml-1">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+          </button>
+        </div>
+
+        <button onclick="toggleViewMode()" id="toggle-view-btn" class="btn-3d flex items-center space-x-2 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border-b-2 border-slate-300 transition">
+          <i class="fa-solid fa-chalkboard-user text-emerald-600"></i>
+          <span id="view-mode-text">Giao diện Giáo viên</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CONFETTI CELEBRATION CANVAS -->
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-[100] hidden"></canvas>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- VIEW 1: STUDENT - UNIT SELECTOR (HOME) -->
+    <div id="view-home" class="space-y-6">
+      <!-- Hero Welcome Banner (Gamified Adventure) -->
+      <div class="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 rounded-3xl p-6 sm:p-8 text-white shadow-xl border-b-4 border-emerald-800 relative overflow-hidden">
+        <div class="relative z-10 max-w-2xl">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900 shadow-sm mb-3">
+            <i class="fa-solid fa-compass"></i> Hành trình chinh phục Tiếng Anh A1
+          </span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Khóa học Tiếng Anh Giao Tiếp A1</h2>
+          <p class="text-sm sm:text-base text-emerald-50 mt-2 leading-relaxed">
+            Chinh phục từng trạm từ vựng chủ động, phát âm chuẩn IPA, sóng âm luyện nói trực tiếp và đóng vai hội thoại 2 chiều!
+          </p>
+          <div class="mt-5 flex flex-wrap gap-3">
+            <button onclick="quickStartUnit(1)" class="btn-3d px-5 py-3 bg-amber-400 hover:bg-amber-300 text-slate-900 border-b-4 border-amber-600 rounded-2xl font-extrabold text-sm shadow-lg transition flex items-center gap-2">
+              <i class="fa-solid fa-play"></i> Bắt đầu từ Unit 1 (Personal Info)
+            </button>
+            <button onclick="quickStartUnit(4)" class="btn-3d px-5 py-3 bg-white/15 hover:bg-white/25 text-white border border-white/30 rounded-2xl font-extrabold text-sm transition flex items-center gap-2">
+              <i class="fa-solid fa-star text-amber-300"></i> Mở nhanh Unit 4 (Personality)
+            </button>
+          </div>
+        </div>
+        <!-- Vector decorative illustration -->
+        <div class="hidden md:block absolute right-6 bottom-2 opacity-90 pointer-events-none">
+          <svg width="210" height="150" viewBox="0 0 210 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="150" cy="75" r="56" fill="white" fill-opacity="0.14"/>
+            <circle cx="150" cy="75" r="40" fill="white" fill-opacity="0.18"/>
+            <path d="M122 92C122 76.536 134.536 64 150 64C165.464 64 178 76.536 178 92V105H122V92Z" fill="#FDE68A"/>
+            <circle cx="150" cy="48" r="16" fill="#FCD34D"/>
+            <rect x="65" y="34" width="54" height="32" rx="12" fill="white" fill-opacity="0.95"/>
+            <path d="M84 66L92 75L98 66H84Z" fill="white" fill-opacity="0.95"/>
+            <text x="77" y="54" fill="#0F766E" font-size="13" font-weight="800" font-family="sans-serif">Hello!</text>
+            <circle cx="48" cy="108" r="14" fill="#A7F3D0" fill-opacity="0.7"/>
+            <path d="M44 108L47 111L53 105" stroke="#065F46" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Direct Student Teacher-Feedback Card (Shown when logged in & graded) -->
+      <div id="home-teacher-feedback-box" class="hidden"></div>
+
+      <!-- Unit Grid List -->
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-layer-group text-emerald-600"></i> Lộ trình đầy đủ 27 Units khóa học A1
+          </h3>
+          <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">Đã mở khóa đủ 27/27 bài học</span>
+        </div>
+
+        <div id="units-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <!-- Dynamically populated by JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 2: STUDENT LOGIN MODAL (REQUIRED ON ENTRY) -->
+    <div id="login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-md flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-6 animate-in fade-in zoom-in duration-150 border-2 border-emerald-100">
+        <div class="text-center space-y-2">
+          <div class="w-16 h-16 bg-gradient-to-tr from-emerald-500 to-teal-400 text-white rounded-2xl flex items-center justify-center mx-auto text-2xl shadow-lg shadow-emerald-500/30">
+            <i class="fa-solid fa-graduation-cap"></i>
+          </div>
+          <h3 class="text-2xl font-extrabold text-slate-900 tracking-tight">Chào mừng bạn! 👋</h3>
+          <p class="text-xs sm:text-sm text-slate-500">Vui lòng đăng nhập bằng tên của bạn trước khi vào học. Hệ thống sẽ tự động lưu toàn bộ tiến trình, điểm trắc nghiệm và phản hồi của giáo viên.</p>
+        </div>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Họ và tên học viên <span class="text-rose-500">*</span></label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <i class="fa-regular fa-user"></i>
+              </span>
+              <input type="text" id="input-student-name" onkeydown="if(event.key==='Enter') saveStudentAndProceed()" placeholder="Ví dụ: Nguyễn Văn An" class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Chọn Lớp học của bạn <span class="text-rose-500">*</span></label>
+            <div class="relative">
+              <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                <i class="fa-solid fa-users-rectangle"></i>
+              </span>
+              <select id="input-student-class" class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                <!-- Populated dynamically from classesDB -->
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-1">
+          <button onclick="saveStudentAndProceed()" class="btn-3d w-full py-3.5 px-5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 border-b-4 border-emerald-800 text-white rounded-2xl text-sm font-extrabold shadow-lg shadow-emerald-500/25 transition">
+            Đăng nhập &amp; Vào học ngay <i class="fa-solid fa-arrow-right ml-1"></i>
+          </button>
+          <div class="text-center">
+            <button onclick="openTeacherFromLogin()" class="text-xs font-semibold text-slate-400 hover:text-emerald-600 transition underline">
+              <i class="fa-solid fa-chalkboard-user mr-1"></i> Bạn là Giáo viên? Mở Giao diện Giáo viên
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: UNIT LESSON & INTERACTIVE PRACTICE (UNIT 4) -->
+    <div id="view-unit" class="hidden space-y-6">
+      <!-- Dynamic Vector Theme Banner for Unit -->
+      <div id="unit-hero-banner" class="rounded-3xl p-5 sm:p-6 text-white shadow-xl border-b-4 border-indigo-900 bg-gradient-to-r from-violet-600 via-indigo-600 to-emerald-600 relative overflow-hidden">
+        <div class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div class="space-y-1.5">
+            <button onclick="navigate('home')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 text-xs font-bold text-white transition mb-1">
+              <i class="fa-solid fa-arrow-left"></i> Quay lại bản đồ 27 Units
+            </button>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="px-3 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900 shadow-sm" id="unit-badge">UNIT 4</span>
+              <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight" id="unit-title">Personality & Character (Tính Cách)</h2>
+            </div>
+            <p class="text-xs sm:text-sm text-indigo-100">Chinh phục 4 trạm kỹ năng • Thời gian gợi ý: 15 - 20 phút</p>
+          </div>
+
+          <!-- Unit Vector Illustration (Populated dynamically by JS) -->
+          <div id="unit-banner-svg" class="hidden sm:flex items-center justify-center shrink-0"></div>
+        </div>
+      </div>
+
+      <!-- 4-SKILL CIRCULAR PROGRESS DASHBOARD -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 border-2 border-slate-200 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm font-bold"><i class="fa-solid fa-chart-pie"></i></span>
+            <h3 class="text-sm font-extrabold text-slate-800">Tiến độ 4 kỹ năng trong bài học</h3>
+          </div>
+          <div class="flex items-center gap-2 text-xs font-bold text-slate-500">
+            <span id="station-progress-text" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">Trạm 1 / 4</span>
+            <span id="overall-score-preview" class="px-3 py-1 rounded-full bg-emerald-600 text-white font-extrabold">0% Hoàn thành</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3" id="skill-rings-grid">
+          <!-- Populated dynamically by updateSkillProgressRings() -->
+        </div>
+
+        <!-- Inline Teacher Feedback Banner inside Unit (if graded) -->
+        <div id="unit-teacher-feedback-box" class="hidden mt-4"></div>
+      </div>
+
+      <!-- STATION TABS NAVIGATION (Gamified 3D Tabs) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <button onclick="switchStation(1)" id="tab-st-1" class="btn-3d station-tab p-3 rounded-2xl border-2 border-emerald-500 border-b-4 bg-emerald-50 text-emerald-800 font-extrabold text-xs sm:text-sm text-left flex items-center gap-2.5 transition shadow-sm">
+          <i class="fa-solid fa-volume-high text-emerald-600"></i>
+          <span>1. Bật âm to (Phonetic)</span>
+        </button>
+        <button onclick="switchStation(2)" id="tab-st-2" class="btn-3d station-tab p-3 rounded-2xl border-2 border-slate-200 border-b-4 bg-white hover:bg-slate-50 text-slate-600 font-bold text-xs sm:text-sm text-left flex items-center gap-2.5 transition">
+          <i class="fa-solid fa-shapes text-slate-400"></i>
+          <span>2. Từ vựng (2 dạng bài)</span>
+        </button>
+        <button onclick="switchStation(3)" id="tab-st-3" class="btn-3d station-tab p-3 rounded-2xl border-2 border-slate-200 border-b-4 bg-white hover:bg-slate-50 text-slate-600 font-bold text-xs sm:text-sm text-left flex items-center gap-2.5 transition">
+          <i class="fa-solid fa-comments text-slate-400"></i>
+          <span>3. Mẫu câu (Functional)</span>
+        </button>
+        <button onclick="switchStation(4)" id="tab-st-4" class="btn-3d station-tab p-3 rounded-2xl border-2 border-slate-200 border-b-4 bg-white hover:bg-slate-50 text-slate-600 font-bold text-xs sm:text-sm text-left flex items-center gap-2.5 transition">
+          <i class="fa-solid fa-users-between-lines text-slate-400"></i>
+          <span>4. Role-Play & Phản xạ</span>
+        </button>
+      </div>
+
+      <!-- ================= STATION 1: SPOKEN PHONETIC & ORAL DRILL ================= -->
+      <div id="station-1" class="station-content bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-6">
+        <div class="border-b border-slate-100 pb-4">
+          <span class="text-xs font-bold text-blue-600 uppercase tracking-wider">Trạm 1: Kích hoạt âm thanh (Oral Recall)</span>
+          <h3 class="text-lg font-bold text-slate-900 mt-1">Đọc to từ vựng thành tiếng & Kiểm tra phát âm</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Bấm vào biểu tượng loa để nghe phát âm chuẩn, sau đó bấm mic để đọc to từ vựng để AI kiểm tra.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="vocab-cards-container">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-3">
+          <i class="fa-solid fa-lightbulb text-amber-500 text-base mt-0.5"></i>
+          <div>
+            <span class="font-bold">Mẹo phát âm bài học:</span> <span id="st1-phonetic-tip">Chú ý trọng âm chính in hoa và bật rõ âm cuối.</span>
+          </div>
+        </div>
+
+        <div class="flex justify-end">
+          <button onclick="switchStation(2)" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm flex items-center gap-2">
+            Tiếp tục sang Trạm 2 <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- ================= STATION 2: VOCABULARY WORKOUT (ROTATING 2 OF 5 EXERCISE TYPES) ================= -->
+      <div id="station-2" class="station-content hidden bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-6">
+        <div class="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <span class="text-xs font-bold text-indigo-600 uppercase tracking-wider">Trạm 2: Luyện tập từ vựng chuẩn A1</span>
+            <h3 class="text-lg font-bold text-slate-900 mt-0.5">Luyện tập từ vựng qua 2 dạng bài luân chuyển</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Mỗi Unit kết hợp luân chuyển 2 trong 5 dạng bài tập (Matching, Multiple Choice, Note, T/F/NG, Summary).</p>
+          </div>
+          <!-- Exercise Mini-Tabs (Dynamically labeled per Unit's 2 rotating tasks) -->
+          <div id="vocab-mini-tabs" class="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <button onclick="switchVocabTask(1)" id="vtab-1" class="vtab-btn px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-indigo-700 shadow-sm">1. Bài tập 1</button>
+            <button onclick="switchVocabTask(2)" id="vtab-2" class="vtab-btn px-3 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900">2. Bài tập 2</button>
+          </div>
+        </div>
+
+        <!-- DYNAMIC TASK 1 PANE -->
+        <div id="vtask-1" class="vtask-pane space-y-4"></div>
+
+        <!-- DYNAMIC TASK 2 PANE -->
+        <div id="vtask-2" class="vtask-pane hidden space-y-4"></div>
+
+        <!-- Footer Navigation for Station 2 -->
+        <div class="flex justify-between items-center pt-3 border-t border-slate-100">
+          <button onclick="switchStation(1)" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">
+            <i class="fa-solid fa-arrow-left"></i> Quay lại Trạm 1
+          </button>
+          <div class="flex gap-2">
+            <button onclick="checkAllStation2()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs sm:text-sm shadow-md transition">
+              <i class="fa-solid fa-clipboard-check"></i> Chấm toàn bộ Trạm 2
+            </button>
+            <button onclick="switchStation(3)" class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 shadow-md transition">
+              Sang Trạm 3 <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= STATION 3: FUNCTIONAL LANGUAGE ================= -->
+      <div id="station-3" class="station-content hidden bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-6">
+        <div class="border-b border-slate-100 pb-4">
+          <span class="text-xs font-bold text-emerald-600 uppercase tracking-wider">Trạm 3: Mẫu câu giao tiếp thực tế (Functional Language)</span>
+          <h3 class="text-lg font-bold text-slate-900 mt-1">Cấu trúc hỏi &amp; trả lời trọng tâm của bài học</h3>
+          <p class="text-xs text-slate-500 mt-0.5" id="st3-grammar-subtitle">Cấu trúc mẫu của bài học.</p>
+        </div>
+
+        <!-- Pattern Guide Card -->
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-xs text-emerald-950 space-y-1.5">
+          <div class="font-bold text-emerald-900 flex items-center gap-2">
+            <i class="fa-solid fa-comment-dots text-emerald-600"></i> Công thức mẫu:
+          </div>
+          <p id="st3-formula-q">• Câu hỏi: <strong>What is + [người số ít] + like?</strong></p>
+          <p id="st3-formula-a">• Trả lời: <strong>He is very hardworking, BUT a bit serious.</strong></p>
+        </div>
+
+        <!-- Sentence Building Exercises -->
+        <div class="space-y-4" id="st3-questions">
+          <!-- Dynamically populated -->
+        </div>
+
+        <div class="flex flex-wrap justify-between items-center gap-3 pt-3 border-t border-slate-100">
+          <button onclick="switchStation(2)" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50">
+            <i class="fa-solid fa-arrow-left"></i> Quay lại Trạm 2
+          </button>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="checkStation3()" class="btn-3d px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white border-b-4 border-emerald-800 rounded-xl font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-md transition">
+              <i class="fa-solid fa-clipboard-check"></i> Kiểm tra đáp án
+            </button>
+            <button onclick="switchStation(4)" class="btn-3d px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white border-b-4 border-blue-800 rounded-xl font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-md transition">
+              Chuyển sang Trạm 4 <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= STATION 4: COMMUNICATIVE ROLE-PLAY & SPEAKING ROOM ================= -->
+      <div id="station-4" class="station-content hidden bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-6">
+        <div class="border-b border-slate-100 pb-4">
+          <span class="text-xs font-bold text-rose-600 uppercase tracking-wider">Trạm 4: Tình huống giả định giao tiếp & Phòng thu nói</span>
+          <h3 class="text-lg font-bold text-slate-900 mt-1">Luyện nói phản xạ & Đóng vai các tình huống thực tế</h3>
+          <p class="text-xs text-slate-500 mt-0.5">Thu âm tự do không giới hạn thời gian. Hệ thống tự động ghi nhớ quyền micro và lưu lại toàn bộ các bài nói.</p>
+        </div>
+
+        <!-- PART A: Quick Q&A Reflex Drill -->
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-xs font-bold">A</span>
+              Phản xạ câu hỏi giao tiếp hàng ngày (Q&A Reflex)
+            </h4>
+            <span class="text-[11px] text-slate-400">Bấm thu âm và nói tự do, bấm dừng khi nói xong</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="reflex-cards-container">
+            <!-- Populated by JS: 3 speaking questions with flexible audio recording -->
+          </div>
+        </div>
+
+        <!-- PART B: REALISTIC 2-WAY INTERACTIVE ROLE-PLAY SIMULATION -->
+        <div class="space-y-4 pt-4 border-t border-slate-100">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+            <h4 class="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold">B</span>
+              Giả Lập Hội Thoại Đóng Vai 2 Chiều (Interactive Dialogue Simulator)
+            </h4>
+            <span class="text-[11px] text-indigo-600 font-semibold">Hệ thống đóng vai nhân vật cất tiếng nói trước & Bạn thu âm tương tác lại</span>
+          </div>
+
+          <!-- Scenario Tabs -->
+          <div class="flex flex-wrap gap-2" id="scenario-selector-tabs">
+            <button onclick="switchRoleplayScenario(1)" id="scen-tab-1" class="scen-btn px-3 py-1.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 text-xs font-bold transition shadow-sm">
+              <i class="fa-solid fa-house-user mr-1"></i> TH 1: Minh (Bố &amp; Mẹ)
+            </button>
+            <button onclick="switchRoleplayScenario(2)" id="scen-tab-2" class="scen-btn px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-slate-50 transition">
+              <i class="fa-solid fa-people-roof mr-1"></i> TH 2: Lan (Anh/Chị/Em &amp; Ông Bà)
+            </button>
+            <button onclick="switchRoleplayScenario(3)" id="scen-tab-3" class="scen-btn px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-slate-50 transition">
+              <i class="fa-solid fa-users mr-1"></i> TH 3: Nam (Cô, Chú &amp; Anh Chị Em Họ)
+            </button>
+          </div>
+
+          <!-- Scenario Card Container -->
+          <div id="scenario-display-box" class="space-y-4">
+            <!-- Dynamically populated by JS based on selected scenario -->
+          </div>
+        </div>
+
+        <!-- SUBMIT ENTIRE UNIT -->
+        <div class="pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="text-xs text-slate-500">
+            <i class="fa-solid fa-cloud-arrow-up text-blue-500"></i> Bài nộp gồm điểm 5 dạng bài tập và các file thu âm nói sẽ được chuyển tới giáo viên.
+          </div>
+          <button onclick="submitEntireUnit()" class="w-full sm:w-auto px-8 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl font-extrabold text-sm shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-2 transform active:scale-95">
+            <i class="fa-solid fa-paper-plane"></i> <span id="btn-submit-unit-label">Hoàn thành &amp; Nộp bài</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 4: TEACHER DASHBOARD -->
+    <div id="view-teacher" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-indigo-100 text-indigo-700">DASHBOARD</span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Bảng Quản Lý & Chấm Bài Nói A1</h2>
+          </div>
+          <p class="text-xs text-slate-500 mt-1">Theo dõi tiến trình học viên, nghe lại các bài thu âm và xuất dữ liệu báo cáo</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="exportSubmissionsCSV()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-2 transition">
+            <i class="fa-solid fa-file-excel text-emerald-600"></i> Xuất CSV
+          </button>
+          <button onclick="syncFromGoogleCloud(false)" class="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-2 transition">
+            <i class="fa-solid fa-rotate text-emerald-600"></i> Đồng bộ từ Google Sheet
+          </button>
+          <button onclick="openPinModal()" class="px-3.5 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-xl text-xs font-bold flex items-center gap-2 transition">
+            <i class="fa-solid fa-key text-amber-600"></i> Đổi mã PIN
+          </button>
+          <button onclick="openCloudSettingsModal()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 transition shadow-md shadow-blue-500/20">
+            <i class="fa-brands fa-google-drive"></i> Kết nối Google Drive
+          </button>
+        </div>
+      </div>
+
+      <!-- Teacher Mode Tabs -->
+      <div class="flex flex-wrap gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm w-fit">
+        <button onclick="switchTeacherTab('dashboard')" id="teacher-tab-dashboard" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow-sm flex items-center gap-2 transition">
+          <i class="fa-solid fa-chart-line"></i> Theo dõi Lớp &amp; Học viên
+        </button>
+        <button onclick="switchTeacherTab('editor')" id="teacher-tab-editor" class="px-4 py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100 flex items-center gap-2 transition">
+          <i class="fa-solid fa-pen-to-square"></i> Biên tập Bài học (Course Editor)
+        </button>
+      </div>
+
+      <!-- PANEL 1: CLASS & STUDENT ANALYTICS -->
+      <div id="teacher-panel-dashboard" class="space-y-6">
+
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl">
+            <i class="fa-solid fa-users"></i>
+          </div>
+          <div>
+            <div class="text-xs font-semibold text-slate-400">Tổng lượt nộp bài</div>
+            <div class="text-2xl font-extrabold text-slate-900" id="kpi-total-subs">0</div>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">
+            <i class="fa-solid fa-chart-line"></i>
+          </div>
+          <div>
+            <div class="text-xs font-semibold text-slate-400">Điểm trung bình</div>
+            <div class="text-2xl font-extrabold text-emerald-600" id="kpi-avg-score">--</div>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center text-xl">
+            <i class="fa-solid fa-microphone-lines"></i>
+          </div>
+          <div>
+            <div class="text-xs font-semibold text-slate-400">Bài nói cần chấm</div>
+            <div class="text-2xl font-extrabold text-rose-600" id="kpi-pending-audio">0</div>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
+          <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl">
+            <i class="fa-solid fa-book-bookmark"></i>
+          </div>
+          <div>
+            <div class="text-xs font-semibold text-slate-400">Bài học hoạt động nhất</div>
+            <div class="text-base font-extrabold text-indigo-900" id="kpi-active-unit">Unit 4</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CLASS MANAGER & WHOLE-CLASS ANALYTICS -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-school text-emerald-600"></i> Quản lý Lớp học &amp; Tiến trình Cả lớp
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">Chọn 1 lớp để xem tổng quan cả lớp và danh sách học viên thuộc lớp đó</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="text" id="input-new-class-name" onkeydown="if(event.key==='Enter') addNewClass()" placeholder="Tên lớp mới (vd: A1-K16)..." class="px-3 py-1.5 border border-slate-200 rounded-xl text-xs outline-none focus:border-emerald-500 w-48">
+            <button onclick="addNewClass()" class="btn-3d px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 border-b-2 border-emerald-800 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-plus"></i> Thêm lớp
+            </button>
+          </div>
+        </div>
+
+        <!-- Clickable Class Pills -->
+        <div id="class-pills-container" class="flex flex-wrap gap-2">
+          <!-- Populated dynamically by renderClassManager() -->
+        </div>
+
+        <!-- Whole-Class Analytics Card -->
+        <div id="class-analytics-box">
+          <!-- Populated dynamically by renderClassAnalytics() -->
+        </div>
+      </div>
+
+      <!-- Submissions Table & Audio Listening Hub -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden space-y-4 p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-list-check text-blue-600"></i> Danh sách bài làm của từng học viên
+          </h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" id="filter-search-name" oninput="filterSubmissionsTable()" placeholder="Tìm theo tên học viên..." class="px-3 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-blue-500">
+            <select id="filter-select-class" onchange="selectTeacherClass(this.value)" class="px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold outline-none focus:border-blue-500">
+              <!-- Populated dynamically -->
+            </select>
+            <select id="filter-select-unit" onchange="filterSubmissionsTable()" class="px-3 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-blue-500">
+              <option value="all" selected>Tất cả 27 Units</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs text-slate-600">
+            <thead class="bg-slate-50 text-slate-700 font-bold uppercase tracking-wider text-[11px] border-b border-slate-200">
+              <tr>
+                <th class="py-3 px-4">Thời gian</th>
+                <th class="py-3 px-4">Học viên</th>
+                <th class="py-3 px-4">Lớp học</th>
+                <th class="py-3 px-4">Bài học</th>
+                <th class="py-3 px-4 text-center">Điểm trắc nghiệm</th>
+                <th class="py-3 px-4 text-center">File thu âm Speaking</th>
+                <th class="py-3 px-4 text-center">Đánh giá giáo viên</th>
+                <th class="py-3 px-4 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="submissions-tbody" class="divide-y divide-slate-100">
+              <!-- Dynamically populated -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      </div> <!-- END teacher-panel-dashboard -->
+
+      <!-- PANEL 2: COURSE CONTENT EDITOR -->
+      <div id="teacher-panel-editor" class="hidden space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
+          <!-- Editor Toolbar -->
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+            <div class="flex flex-wrap items-center gap-3">
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase text-slate-400 mb-1">Chọn Unit để biên tập</label>
+                <select id="editor-unit-select" onchange="loadUnitIntoEditor(parseInt(this.value))" class="px-3.5 py-2 border-2 border-emerald-500 rounded-xl text-xs sm:text-sm font-extrabold text-slate-800 bg-emerald-50/40 outline-none">
+                  <!-- Populated dynamically -->
+                </select>
+              </div>
+              <div id="editor-unit-status" class="mt-4"></div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="exportCourseEditorJSON()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-download text-blue-600"></i> Xuất JSON
+              </button>
+              <label class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer">
+                <i class="fa-solid fa-upload text-indigo-600"></i> Nhập JSON
+                <input type="file" accept=".json" onchange="importCourseEditorJSON(event)" class="hidden">
+              </label>
+              <button onclick="resetEditorUnitToDefault()" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-rotate-left"></i> Khôi phục mặc định
+              </button>
+              <button onclick="saveEditorUnit()" class="btn-3d px-4 py-2 bg-emerald-600 hover:bg-emerald-700 border-b-4 border-emerald-800 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-md transition">
+                <i class="fa-solid fa-floppy-disk"></i> Lưu bài học này
+              </button>
+            </div>
+          </div>
+
+          <!-- Editor Sub-Tabs -->
+          <div class="flex flex-wrap gap-2 border-b border-slate-100 pb-3">
+            <button onclick="switchEditorSection('general')" id="ed-tab-general" class="ed-sec-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 text-white">1. Thông tin chung</button>
+            <button onclick="switchEditorSection('vocab')" id="ed-tab-vocab" class="ed-sec-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">2. Từ vựng (Trạm 1)</button>
+            <button onclick="switchEditorSection('exercises')" id="ed-tab-exercises" class="ed-sec-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">3. Bài tập (Trạm 2)</button>
+            <button onclick="switchEditorSection('speaking')" id="ed-tab-speaking" class="ed-sec-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">4. Mẫu câu &amp; Phản xạ (Trạm 3 &amp; 4A)</button>
+            <button onclick="switchEditorSection('roleplay')" id="ed-tab-roleplay" class="ed-sec-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">5. Hội thoại Role-Play (Trạm 4B)</button>
+          </div>
+
+          <!-- Dynamic Editor Form Container -->
+          <div id="editor-form-container" class="space-y-4">
+            <!-- Populated dynamically by app.js -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL: CHANGE TEACHER PIN -->
+  <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-key text-amber-500"></i> Cài đặt Mã PIN Giáo viên
+        </h3>
+        <button onclick="closePinModal()" class="text-slate-400 hover:text-slate-600 text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Mã PIN hiện tại</label>
+          <input type="password" id="pin-current-input" placeholder="Nhập PIN hiện tại..." class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Mã PIN mới (từ 4 ký tự/số trở lên)</label>
+          <input type="password" id="pin-new-input" placeholder="Nhập PIN mới..." class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Xác nhận mã PIN mới</label>
+          <input type="password" id="pin-confirm-input" placeholder="Nhập lại PIN mới..." class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500">
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closePinModal()" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700">Hủy</button>
+        <button onclick="saveCustomPin()" class="btn-3d px-5 py-2 bg-amber-500 hover:bg-amber-600 border-b-2 border-amber-700 text-slate-900 rounded-xl text-xs font-extrabold">Lưu mã PIN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GOOGLE DRIVE & APPS SCRIPT SETTINGS -->
+  <div id="cloud-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-brands fa-google-drive text-emerald-600"></i> Cấu hình kết nối Google Drive & Sheets
+        </h3>
+        <button onclick="closeCloudSettingsModal()" class="text-slate-400 hover:text-slate-600 text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="text-xs text-slate-600 space-y-2">
+        <p>Hệ thống hỗ trợ gửi toàn bộ bài làm và <strong>file ghi âm giọng nói</strong> tự động về Google Drive của bạn hoàn toàn miễn phí qua Google Apps Script.</p>
+        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 font-mono text-[11px] text-slate-700 space-y-1">
+          <div>1. Mở một Google Sheet của bạn &gt; Tiện ích mở rộng (Extensions) &gt; Apps Script.</div>
+          <div>2. Dán đoạn mã trong file <strong>google_apps_script.js</strong> vào.</div>
+          <div>3. Bấm Triển khai (Deploy) &gt; Ứng dụng web (Web App) &gt; Ai cũng có quyền truy cập (Anyone).</div>
+          <div>4. Dán URL Web App vào ô bên dưới:</div>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Google Apps Script Web App URL</label>
+        <input type="url" id="input-apps-script-url" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-blue-500 outline-none">
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeCloudSettingsModal()" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700">Đóng</button>
+        <button onclick="saveCloudSettings()" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold">Lưu cấu hình</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TEACHER STUDENT PROGRESS, QUIZ ANALYSIS & FEEDBACK POPUP -->
+  <div id="feedback-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 sticky top-0 bg-white z-10">
+        <div>
+          <h3 class="text-base sm:text-lg font-extrabold text-slate-900" id="fb-student-title">Hồ sơ &amp; Chấm bài: Nguyễn Văn An</h3>
+          <p class="text-xs text-slate-500" id="fb-unit-title">Unit 4: Personality &amp; Character</p>
+        </div>
+        <button onclick="closeFeedbackModal()" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- 1. Student Progress & Ability Overview -->
+      <div id="fb-ability-summary" class="space-y-3">
+        <!-- Rendered dynamically by openFeedbackModal() -->
+      </div>
+
+      <!-- 2. Detailed Correct / Wrong Quiz Breakdown -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="text-xs font-extrabold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-list-check text-indigo-600"></i> Chi tiết từng câu Đúng / Sai:
+          </div>
+          <div class="flex gap-1.5" id="fb-quiz-filter-tabs">
+            <button onclick="renderFeedbackQuizDetails('all')" id="fb-filter-all" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-600 text-white shadow-sm">Tất cả</button>
+            <button onclick="renderFeedbackQuizDetails('wrong')" id="fb-filter-wrong" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-rose-200 text-rose-600 hover:bg-rose-50">Câu Sai</button>
+            <button onclick="renderFeedbackQuizDetails('correct')" id="fb-filter-correct" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-emerald-200 text-emerald-600 hover:bg-emerald-50">Câu Đúng</button>
+          </div>
+        </div>
+        <div id="fb-quiz-details" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- 3. Audio Review Box -->
+      <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+        <div class="text-xs font-extrabold text-slate-800 flex items-center gap-2">
+          <i class="fa-solid fa-headphones text-blue-600"></i> Nghe file thu âm của học viên:
+        </div>
+        <div id="fb-audio-list" class="space-y-2">
+          <!-- Audio players rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- 4. Grading Form -->
+      <div class="space-y-3 pt-1">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Đánh giá phản xạ nói (Thang điểm 3 sao)</label>
+          <div class="flex flex-wrap gap-2" id="star-rating-container">
+            <button onclick="setFeedbackRating(1)" class="star-btn px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold hover:bg-amber-50">⭐ 1 sao (Cần luyện thêm)</button>
+            <button onclick="setFeedbackRating(2)" class="star-btn px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold hover:bg-amber-50">⭐⭐ 2 sao (Đạt)</button>
+            <button onclick="setFeedbackRating(3)" class="star-btn px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold hover:bg-amber-50">⭐⭐⭐ 3 sao (Xuất sắc)</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Lời nhận xét / Chỉnh âm cho học viên</label>
+          <textarea id="fb-comment-text" rows="3" placeholder="Nhận xét về phát âm trọng âm, độ trôi chảy và các từ vựng cần ôn lại..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <button onclick="closeFeedbackModal()" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700">Hủy</button>
+        <button onclick="saveTeacherFeedback()" class="btn-3d px-5 py-2 bg-emerald-600 hover:bg-emerald-700 border-b-4 border-emerald-800 text-white rounded-xl text-xs font-extrabold">Lưu đánh giá</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT DATA & LOGIC (FULL 27 UNITS A1) -->
+  <script src="a1_units_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
