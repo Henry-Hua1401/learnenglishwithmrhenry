@@ -2918,42 +2918,6 @@ function renderClassAnalytics(filteredList) {
         weakFreq[w] = (weakFreq[w] || 0) + 1;
       });
     }
-  } else if (hasDriveAudios) {
-    if (driveLinks.reflex) {
-      Object.keys(driveLinks.reflex).forEach(rId => {
-        const item = document.createElement('div');
-        item.className = "p-2.5 bg-white rounded-lg border border-slate-200 flex items-center justify-between gap-3";
-        item.innerHTML = `
-          <div class="text-xs font-bold text-slate-700">Phản xạ Q${rId} (Google Drive):</div>
-          <a href="${driveLinks.reflex[rId]}" target="_blank" class="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold"><i class="fa-solid fa-play mr-1"></i> Mở nghe Audio</a>
-        `;
-        audioList.appendChild(item);
-      });
-    }
-    if (driveLinks.scenarios) {
-      Object.keys(driveLinks.scenarios).forEach(scenId => {
-        const val = driveLinks.scenarios[scenId];
-        if (typeof val === 'string') {
-          const item = document.createElement('div');
-          item.className = "p-2.5 bg-white rounded-lg border border-indigo-200 flex items-center justify-between gap-3";
-          item.innerHTML = `
-            <div class="text-xs font-bold text-indigo-800">Role-Play TH ${scenId} (Google Drive):</div>
-            <a href="${val}" target="_blank" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold"><i class="fa-solid fa-play mr-1"></i> Mở nghe Audio</a>
-          `;
-          audioList.appendChild(item);
-        } else if (typeof val === 'object' && val !== null) {
-          Object.keys(val).forEach(step => {
-            const item = document.createElement('div');
-            item.className = "p-2.5 bg-white rounded-lg border border-indigo-200 flex items-center justify-between gap-3";
-            item.innerHTML = `
-              <div class="text-xs font-bold text-indigo-800">Role-Play TH ${scenId} - Lượt ${step} (Google Drive):</div>
-              <a href="${val[step]}" target="_blank" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold"><i class="fa-solid fa-play mr-1"></i> Mở nghe Audio</a>
-            `;
-            audioList.appendChild(item);
-          });
-        }
-      });
-    }
   });
   const topWeak = Object.entries(weakFreq).sort((a, b) => b[1] - a[1]).slice(0, 6);
 
