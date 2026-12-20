@@ -10,7 +10,37 @@
 
 var SUBMISSIONS_SHEET = "Submissions";
 var CONFIG_SHEET = "Config";
+var TEACHERS_SHEET = "Teachers";
 var AUDIO_FOLDER_NAME = "A1_Student_Audio_Submissions";
+
+function verifyTeacher(ss, username, password) {
+  var tSheet = getOrCreateSheet(ss, TEACHERS_SHEET, ["Username", "Password", "Name", "Status"]);
+  var rows = tSheet.getDataRange().getValues();
+  if (rows.length <= 1) {
+    return {
+      ok: false,
+      message: "Chưa có tài khoản giáo viên nào trong tab 'Teachers' trên Google Sheet. Vui lòng thêm ít nhất 1 dòng (Username | Password | Name | Active)!"
+    };
+  }
+  var uIn = String(username || "").trim().toLowerCase();
+  var pIn = String(password || "").trim();
+  if (!uIn || !pIn) {
+    return { ok: false, message: "Vui lòng nhập đầy đủ Tên đăng nhập và Mật khẩu giáo viên." };
+  }
+  for (var i = 1; i < rows.length; i++) {
+    var u = String(rows[i][0] || "").trim().toLowerCase();
+    var p = String(rows[i][1] || "").trim();
+    var name = String(rows[i][2] || rows[i][0] || "Giáo viên").trim();
+    var status = String(rows[i][3] || "Active").trim().toLowerCase();
+    if (u === uIn && p === pIn) {
+      if (status && status !== "active") {
+        return { ok: false, message: "Tài khoản giáo viên này đang bị khóa (Status: " + rows[i][3] + ")." };
+      }
+      return { ok: true, username: u, name: name };
+    }
+  }
+  return { ok: false, message: "Sai tên đăng nhập hoặc mật khẩu giáo viên!" };
+}
 
 function getOrCreateSheet(ss, name, headers) {
   var sheet = ss.getSheetByName(name);
@@ -49,8 +79,13 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var action = data.action || "submitUnit";
 
-    // ACTION 1: Save Teacher Feedback & Grade
+    // ACTION 1: Save Teacher Feedback & Grade (Requires Teacher Auth)
     if (action === "saveFeedback") {
+      var authFb = verifyTeacher(ss, data.teacherUser, data.teacherPass);
+      if (!authFb.ok) {
+        return ContentService.createTextOutput(JSON.stringify({ status: "unauthorized", message: authFb.message }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
       var sheet = getOrCreateSheet(ss, SUBMISSIONS_SHEET, []);
       var rows = sheet.getDataRange().getValues();
       for (var i = 1; i < rows.length; i++) {
@@ -65,8 +100,13 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    // ACTION 2: Save Classes & Course Editor Config
+    // ACTION 2: Save Classes & Course Editor Config (Requires Teacher Auth)
     if (action === "saveConfig") {
+      var authCfg = verifyTeacher(ss, data.teacherUser, data.teacherPass);
+      if (!authCfg.ok) {
+        return ContentService.createTextOutput(JSON.stringify({ status: "unauthorized", message: authCfg.message }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
       var cfgSheet = getOrCreateSheet(ss, CONFIG_SHEET, ["Key", "Value", "UpdatedAt"]);
       var cfgRows = cfgSheet.getDataRange().getValues();
       var keys = ["classesDB", "customUnitsDB", "customMetaDB"];
@@ -158,7 +198,41 @@ function doGet(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var action = (e && e.parameter && e.parameter.action) ? e.parameter.action : "ping";
 
-    if (action === "syncAll") {
+    if (action === "syncPublic" || action === "teacherSync" || action === "syncAll") {
+      var cfgSheet = getOrCreateSheet(ss, CONFIG_SHEET, ["Key", "Value", "UpdatedAt"]);
+      var config = {};
+      if (cfgSheet && cfgSheet.getLastRow() > 1) {
+        var cRows = cfgSheet.getDataRange().getValues();
+        for (var j = 1; j < cRows.length; j++) {
+          try {
+            config[String(cRows[j][0])] = JSON.parse(cRows[j][1]);
+          } catch (ex) {}
+        }
+      }
+
+      // Học viên chỉ nhận danh sách lớp và nội dung bài học (không lộ bài nộp cả lớp)
+      if (action === "syncPublic") {
+        return ContentService.createTextOutput(JSON.stringify({
+          status: "success",
+          config: config
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+
+      // Giáo viên phải xác thực tài khoản từ tab Teachers mới được tải bài nộp
+      var auth = verifyTeacher(ss, e.parameter.username, e.parameter.password);
+      if (!auth.ok) {
+        if (action === "syncAll" && !e.parameter.username) {
+          return ContentService.createTextOutput(JSON.stringify({
+            status: "success",
+            config: config
+          })).setMimeType(ContentService.MimeType.JSON);
+        }
+        return ContentService.createTextOutput(JSON.stringify({
+          status: "unauthorized",
+          message: auth.message
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+
       var subSheet = ss.getSheetByName(SUBMISSIONS_SHEET);
       var submissions = [];
       if (subSheet && subSheet.getLastRow() > 1) {
@@ -191,19 +265,9 @@ function doGet(e) {
         submissions.reverse(); // newest first
       }
 
-      var cfgSheet = ss.getSheetByName(CONFIG_SHEET);
-      var config = {};
-      if (cfgSheet && cfgSheet.getLastRow() > 1) {
-        var cRows = cfgSheet.getDataRange().getValues();
-        for (var j = 1; j < cRows.length; j++) {
-          try {
-            config[String(cRows[j][0])] = JSON.parse(cRows[j][1]);
-          } catch (ex) {}
-        }
-      }
-
       return ContentService.createTextOutput(JSON.stringify({
         status: "success",
+        teacherName: auth.name,
         submissions: submissions,
         config: config
       })).setMimeType(ContentService.MimeType.JSON);

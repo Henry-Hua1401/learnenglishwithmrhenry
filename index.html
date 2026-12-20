@@ -218,11 +218,6 @@
           <button onclick="saveStudentAndProceed()" class="btn-3d w-full py-3.5 px-5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 border-b-4 border-emerald-800 text-white rounded-2xl text-sm font-extrabold shadow-lg shadow-emerald-500/25 transition">
             Đăng nhập &amp; Vào học ngay <i class="fa-solid fa-arrow-right ml-1"></i>
           </button>
-          <div class="text-center">
-            <button onclick="openTeacherFromLogin()" class="text-xs font-semibold text-slate-400 hover:text-emerald-600 transition underline">
-              <i class="fa-solid fa-chalkboard-user mr-1"></i> Bạn là Giáo viên? Mở Giao diện Giáo viên
-            </button>
-          </div>
         </div>
       </div>
     </div>
@@ -471,8 +466,8 @@
           <button onclick="syncFromGoogleCloud(false)" class="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-2 transition">
             <i class="fa-solid fa-rotate text-emerald-600"></i> Đồng bộ từ Google Sheet
           </button>
-          <button onclick="openPinModal()" class="px-3.5 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-xl text-xs font-bold flex items-center gap-2 transition">
-            <i class="fa-solid fa-key text-amber-600"></i> Đổi mã PIN
+          <button onclick="logoutTeacher()" class="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold flex items-center gap-2 transition">
+            <i class="fa-solid fa-right-from-bracket text-rose-600"></i> Đăng xuất GV
           </button>
           <button onclick="openCloudSettingsModal()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 transition shadow-md shadow-blue-500/20">
             <i class="fa-brands fa-google-drive"></i> Kết nối Google Drive
@@ -653,6 +648,36 @@
     </div>
 
   </main>
+
+  <!-- MODAL: TEACHER SECURE LOGIN -->
+  <div id="teacher-login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-shield-halved text-indigo-600"></i> Đăng nhập Giáo viên
+        </h3>
+        <button onclick="closeTeacherLoginModal()" class="text-slate-400 hover:text-slate-600 text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500">Chỉ tài khoản giáo viên được cấp quyền trong tab <strong>Teachers</strong> trên Google Sheet mới có thể truy cập.</p>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Tên đăng nhập</label>
+          <input type="text" id="input-teacher-username" onkeydown="if(event.key==='Enter') submitTeacherLogin()" placeholder="Ví dụ: mrhenry" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Mật khẩu</label>
+          <input type="password" id="input-teacher-password" onkeydown="if(event.key==='Enter') submitTeacherLogin()" placeholder="Nhập mật khẩu giáo viên..." class="w-full px-3 py-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+        <div id="teacher-login-error" class="hidden text-rose-600 font-semibold bg-rose-50 border border-rose-200 rounded-lg p-2"></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeTeacherLoginModal()" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700">Hủy</button>
+        <button id="btn-teacher-login-submit" onclick="submitTeacherLogin()" class="btn-3d px-5 py-2 bg-indigo-600 hover:bg-indigo-700 border-b-2 border-indigo-800 text-white rounded-xl text-xs font-extrabold">Đăng nhập</button>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL: CHANGE TEACHER PIN -->
   <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">

@@ -564,8 +564,11 @@ document.addEventListener('DOMContentLoaded', () => {
     syncFromGoogleCloud(true);
   }
 
-  // Require student login immediately upon visiting the website
-  if (!currentUser) {
+  // Support direct teacher link ?teacher=1 or require student login
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('teacher') === '1') {
+    toggleViewMode();
+  } else if (!currentUser) {
     openLoginModal(null);
   }
 });
@@ -1086,29 +1089,104 @@ function navigate(viewName) {
   }
 }
 
-function getTeacherPin() {
-  return localStorage.getItem('a1_teacher_pin') || "1234";
+let teacherSession = null;
+try {
+  teacherSession = JSON.parse(sessionStorage.getItem('a1_teacher_session') || 'null');
+} catch (e) {
+  teacherSession = null;
+}
+
+function openTeacherLoginModal() {
+  const modal = document.getElementById('teacher-login-modal');
+  const errBox = document.getElementById('teacher-login-error');
+  const uInp = document.getElementById('input-teacher-username');
+  const pInp = document.getElementById('input-teacher-password');
+  if (errBox) {
+    errBox.innerText = '';
+    errBox.classList.add('hidden');
+  }
+  if (pInp) pInp.value = '';
+  if (modal) modal.classList.remove('hidden');
+  setTimeout(() => { if (uInp) uInp.focus(); }, 50);
+}
+
+function closeTeacherLoginModal() {
+  const modal = document.getElementById('teacher-login-modal');
+  if (modal) modal.classList.add('hidden');
+}
+
+async function submitTeacherLogin() {
+  const uInp = document.getElementById('input-teacher-username');
+  const pInp = document.getElementById('input-teacher-password');
+  const errBox = document.getElementById('teacher-login-error');
+  const btn = document.getElementById('btn-teacher-login-submit');
+  const username = (uInp ? uInp.value : '').trim();
+  const password = (pInp ? pInp.value : '').trim();
+
+  if (!username || !password) {
+    if (errBox) {
+      errBox.innerText = 'Vui lòng nhập đầy đủ Tên đăng nhập và Mật khẩu.';
+      errBox.classList.remove('hidden');
+    }
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = 'Đang xác thực...';
+  }
+  if (errBox) errBox.classList.add('hidden');
+
+  try {
+    const res = await syncFromGoogleCloud(true, { username, password });
+    if (!res || !res.ok) {
+      if (errBox) {
+        errBox.innerText = (res && res.error) ? res.error : 'Không thể xác thực tài khoản giáo viên.';
+        errBox.classList.remove('hidden');
+      }
+      return;
+    }
+
+    teacherSession = { username, password, name: res.teacherName || username };
+    try {
+      sessionStorage.setItem('a1_teacher_session', JSON.stringify(teacherSession));
+    } catch (e) {}
+
+    closeTeacherLoginModal();
+    closeLoginModal();
+    navigate('teacher');
+    const btnText = document.getElementById('view-mode-text');
+    if (btnText) btnText.innerText = 'Giao diện Học viên';
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerText = 'Đăng nhập';
+    }
+  }
+}
+
+function logoutTeacher() {
+  teacherSession = null;
+  try { sessionStorage.removeItem('a1_teacher_session'); } catch (e) {}
+  submissionsDB = [];
+  const btnText = document.getElementById('view-mode-text');
+  if (btnText) btnText.innerText = 'Giao diện Giáo viên';
+  navigate('home');
+  if (!currentUser) openLoginModal(null);
 }
 
 function toggleViewMode() {
   const btnText = document.getElementById('view-mode-text');
   if (currentView === 'teacher') {
     navigate('home');
-    btnText.innerText = "Giao diện Giáo viên";
+    if (btnText) btnText.innerText = "Giao diện Giáo viên";
     if (!currentUser) openLoginModal(null);
+  } else if (teacherSession && teacherSession.username && teacherSession.password) {
+    closeLoginModal();
+    navigate('teacher');
+    if (btnText) btnText.innerText = "Giao diện Học viên";
   } else {
-    const hasCustomPin = Boolean(localStorage.getItem('a1_teacher_pin'));
-    const promptMsg = hasCustomPin
-      ? "Vui lòng nhập mã PIN Giáo viên:"
-      : "Vui lòng nhập mã PIN Giáo viên (Mặc định ban đầu: 1234 — bạn có thể đổi sau khi vào):";
-    const pin = prompt(promptMsg, "");
-    if (pin === getTeacherPin()) {
-      closeLoginModal();
-      navigate('teacher');
-      btnText.innerText = "Giao diện Học viên";
-    } else if (pin !== null) {
-      alert("Mã PIN không đúng. Vui lòng thử lại!");
-    }
+    openTeacherLoginModal();
   }
 }
 
@@ -2782,30 +2860,47 @@ async function syncConfigToCloud() {
   if (!url) return { ok: false, error: "Chưa có URL Google Apps Script." };
   return await syncToGoogleCloud({
     action: "saveConfig",
+    teacherUser: teacherSession ? teacherSession.username : "",
+    teacherPass: teacherSession ? teacherSession.password : "",
     classesDB,
     customUnitsDB,
     customMetaDB
   }, url);
 }
 
-async function syncFromGoogleCloud(silent = false) {
+async function syncFromGoogleCloud(silent = false, teacherCreds = null) {
   const url = getCloudUrl();
   if (!url) {
     if (!silent) alert("Vui lòng bấm 'Kết nối Google Drive' và dán URL Google Apps Script Web App vào trước nhé!");
-    return;
+    return { ok: false, error: "Chưa cấu hình URL Google Apps Script." };
   }
+  const activeCreds = teacherCreds || teacherSession;
   try {
     const sep = url.includes('?') ? '&' : '?';
-    const resp = await fetch(`${url}${sep}action=syncAll`);
+    let requestUrl = `${url}${sep}action=syncPublic`;
+    if (activeCreds && activeCreds.username && activeCreds.password) {
+      requestUrl = `${url}${sep}action=teacherSync&username=${encodeURIComponent(activeCreds.username)}&password=${encodeURIComponent(activeCreds.password)}`;
+    }
+    const resp = await fetch(requestUrl);
     const data = await resp.json();
+    if (data.status === 'unauthorized') {
+      if (!teacherCreds && teacherSession) {
+        teacherSession = null;
+        try { sessionStorage.removeItem('a1_teacher_session'); } catch (e) {}
+      }
+      if (!silent) alert("🔒 " + (data.message || "Sai tài khoản hoặc mật khẩu giáo viên."));
+      return { ok: false, error: data.message || "Sai tài khoản hoặc mật khẩu giáo viên." };
+    }
     if (data.status !== 'success') {
       if (!silent) alert("Lỗi đồng bộ từ Google Sheet: " + (data.message || "Không xác định"));
-      return;
+      return { ok: false, error: data.message || "Lỗi đồng bộ không xác định." };
     }
 
     if (Array.isArray(data.submissions)) {
       submissionsDB = data.submissions;
-      localStorage.setItem('a1_submissions', JSON.stringify(submissionsDB));
+      try {
+        localStorage.setItem('a1_submissions', JSON.stringify(submissionsDB));
+      } catch (e) {}
     }
 
     if (data.config) {
@@ -2837,9 +2932,11 @@ async function syncFromGoogleCloud(silent = false) {
     if (!silent) {
       alert(`✅ Đồng bộ thành công từ Google Sheet!\n• Số bài nộp đã tải: ${submissionsDB.length}\n• Số lớp học: ${classesDB.length}`);
     }
+    return { ok: true, teacherName: data.teacherName || "" };
   } catch (err) {
     console.warn("syncFromGoogleCloud error:", err);
     if (!silent) alert("Không thể kết nối Google Sheet. Hãy kiểm tra lại URL Web App và quyền truy cập 'Anyone'.");
+    return { ok: false, error: err.message || "Không thể kết nối Google Sheet." };
   }
 }
 
@@ -3332,6 +3429,8 @@ function saveTeacherFeedback() {
   if (cloudUrl) {
     syncToGoogleCloud({
       action: "saveFeedback",
+      teacherUser: teacherSession ? teacherSession.username : "",
+      teacherPass: teacherSession ? teacherSession.password : "",
       id: currentGradingSub.id,
       teacherGrade: currentGradingRating,
       teacherFeedback: comment
