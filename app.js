@@ -1113,6 +1113,9 @@ function openTeacherLoginModal() {
 function closeTeacherLoginModal() {
   const modal = document.getElementById('teacher-login-modal');
   if (modal) modal.classList.add('hidden');
+  if (!currentUser && currentView !== 'teacher') {
+    openLoginModal(null);
+  }
 }
 
 async function submitTeacherLogin() {
@@ -1191,6 +1194,7 @@ function toggleViewMode() {
 }
 
 function openTeacherFromLogin() {
+  closeLoginModal();
   toggleViewMode();
 }
 
