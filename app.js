@@ -1080,6 +1080,9 @@ function navigate(viewName) {
     renderSubmissionsTable();
     updateDashboardKPIs();
     initCourseEditor();
+    if (getCloudUrl()) {
+      syncFromGoogleCloud(true);
+    }
   }
 }
 
@@ -1130,6 +1133,9 @@ function openLoginModal(unitId = null) {
   pendingUnitAfterLogin = unitId;
   populateClassDropdowns();
   document.getElementById('login-modal').classList.remove('hidden');
+  if (getCloudUrl()) {
+    syncFromGoogleCloud(true);
+  }
   setTimeout(() => {
     const inp = document.getElementById('input-student-name');
     if (inp) inp.focus();
@@ -2614,98 +2620,167 @@ function testOralPronunciation(targetWord, index) {
 }
 
 // ================= 8. SUBMIT ENTIRE UNIT =================
-function submitEntireUnit() {
+async function submitEntireUnit() {
   if (!currentUser) {
-    openLoginModal(4);
+    openLoginModal(currentUnitId || 4);
     return;
   }
 
-  // Calculate scores dynamically for this Unit's 2 rotating Station 2 tasks + Station 3
-  const unit = getActiveUnitContent();
-  const types = getActiveUnitTaskTypes();
-  let st2Score = 0;
-  let maxSt2Score = 0;
-  types.forEach(t => {
-    st2Score += checkSingleVocabTask(t);
-    maxSt2Score += getTaskMaxPoints(t, unit);
-  });
+  const submitLbl = document.getElementById('btn-submit-unit-label');
+  const submitBtn = submitLbl ? submitLbl.closest('button') : null;
+  const origLabel = submitLbl ? submitLbl.innerText : '';
+  if (submitBtn) submitBtn.disabled = true;
+  if (submitLbl) submitLbl.innerText = 'Đang gửi bài lên hệ thống...';
 
-  let st3Score = 0;
-  getActiveUnitContent().functional.forEach(f => {
-    const qInput = (document.getElementById(`st3-q-${f.id}`)?.value || '').toLowerCase();
-    const aInput = (document.getElementById(`st3-a-${f.id}`)?.value || '').toLowerCase();
-    let matched = 0;
-    f.targetWords.forEach(w => { if (qInput.includes(w) || aInput.includes(w)) matched++; });
-    if (matched >= 2) st3Score++;
-  });
-
-  let totalAudioCount = Object.keys(recordedAudios.reflex).length;
-  if (recordedAudios.scenarios) {
-    Object.keys(recordedAudios.scenarios).forEach(k => {
-      const val = recordedAudios.scenarios[k];
-      if (typeof val === 'string') totalAudioCount++;
-      else if (typeof val === 'object' && val !== null) {
-        totalAudioCount += Object.keys(val).length;
-      }
+  try {
+    // Calculate scores dynamically for this Unit's 2 rotating Station 2 tasks + Station 3
+    const unit = getActiveUnitContent();
+    const types = getActiveUnitTaskTypes();
+    let st2Score = 0;
+    let maxSt2Score = 0;
+    types.forEach(t => {
+      st2Score += checkSingleVocabTask(t);
+      maxSt2Score += getTaskMaxPoints(t, unit);
     });
+
+    let st3Score = 0;
+    getActiveUnitContent().functional.forEach(f => {
+      const qInput = (document.getElementById(`st3-q-${f.id}`)?.value || '').toLowerCase();
+      const aInput = (document.getElementById(`st3-a-${f.id}`)?.value || '').toLowerCase();
+      let matched = 0;
+      f.targetWords.forEach(w => { if (qInput.includes(w) || aInput.includes(w)) matched++; });
+      if (matched >= 2) st3Score++;
+    });
+
+    let totalAudioCount = Object.keys(recordedAudios.reflex).length;
+    if (recordedAudios.scenarios) {
+      Object.keys(recordedAudios.scenarios).forEach(k => {
+        const val = recordedAudios.scenarios[k];
+        if (typeof val === 'string') totalAudioCount++;
+        else if (typeof val === 'object' && val !== null) {
+          totalAudioCount += Object.keys(val).length;
+        }
+      });
+    }
+
+    const skillBreakdown = calculateUnit4SkillPercentages();
+    const quizDetails = collectQuizDetails();
+
+    const newSubmission = {
+      id: "sub_" + Date.now(),
+      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      studentName: currentUser.name,
+      className: currentUser.className || (classesDB[0] || "Chưa phân lớp"),
+      unit: `Unit ${currentUnitId}`,
+      st2Score: st2Score,
+      maxSt2Score: maxSt2Score,
+      st3Score: st3Score,
+      totalQuizScore: st2Score + st3Score,
+      maxQuizScore: maxSt2Score + 3,
+      skillBreakdown: skillBreakdown,
+      quizDetails: quizDetails,
+      audioCount: totalAudioCount,
+      hasAudios: totalAudioCount > 0,
+      audioData: recordedAudios,
+      teacherGrade: null,
+      teacherFeedback: null
+    };
+
+    submissionsDB.unshift(newSubmission);
+    // Lưu bản nhẹ vào localStorage (không lưu Base64 audio nặng để tránh lỗi QuotaExceededError trên điện thoại)
+    try {
+      const lightweightSubs = submissionsDB.slice(0, 50).map(s => {
+        const { audioData, ...rest } = s;
+        return rest;
+      });
+      localStorage.setItem('a1_submissions', JSON.stringify(lightweightSubs));
+    } catch (storageErr) {
+      console.warn("localStorage save warning:", storageErr);
+    }
+
+    addXP(50);
+    saveUnitProgress();
+    launchConfetti();
+
+    let cloudStatusMsg = "⚠️ Chưa cấu hình kết nối máy chủ giáo viên.";
+    const cloudUrl = getCloudUrl();
+    if (cloudUrl) {
+      let syncRes = await syncToGoogleCloud({ action: "submitUnit", ...newSubmission }, cloudUrl);
+      if (!syncRes.ok && totalAudioCount > 0) {
+        // Nếu gửi kèm file thu âm bị lỗi/quá tải, thử gửi lại điểm và bài làm (không kèm audio) để giáo viên vẫn nhận được bài
+        const { audioData, ...payloadWithoutAudio } = newSubmission;
+        const retryRes = await syncToGoogleCloud({ action: "submitUnit", ...payloadWithoutAudio }, cloudUrl);
+        if (retryRes.ok) {
+          cloudStatusMsg = "⚠️ Đã gửi điểm và bài làm tới giáo viên (file ghi âm quá nặng nên chưa tải lên được).";
+        } else {
+          cloudStatusMsg = `❌ Lỗi gửi bài lên hệ thống giáo viên: ${retryRes.error}`;
+        }
+      } else if (syncRes.ok) {
+        cloudStatusMsg = syncRes.unverified
+          ? "☁️ Đã gửi yêu cầu nộp bài tới hệ thống giáo viên."
+          : "✅ Đã đồng bộ thành công lên hệ thống giáo viên!";
+      } else {
+        cloudStatusMsg = `❌ Lỗi gửi bài lên hệ thống giáo viên: ${syncRes.error}`;
+      }
+    }
+
+    alert(`🎉 CHÚC MỪNG!\nBài làm của bạn (${currentUser.name} - ${newSubmission.className}) đã hoàn thành.\n- Điểm từ vựng (Trạm 2): ${st2Score} / ${maxSt2Score}\n- Điểm mẫu câu (Trạm 3): ${st3Score} / 3\n- Tổng tiến độ 4 kỹ năng: ${skillBreakdown.overall}%\n- Số file bài nói đã ghi âm: ${totalAudioCount} file.\n\n${cloudStatusMsg}`);
+    navigate('home');
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+    if (submitLbl && origLabel) submitLbl.innerText = origLabel;
   }
-
-  const skillBreakdown = calculateUnit4SkillPercentages();
-  const quizDetails = collectQuizDetails();
-
-  const newSubmission = {
-    id: "sub_" + Date.now(),
-    timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
-    studentName: currentUser.name,
-    className: currentUser.className || (classesDB[0] || "Chưa phân lớp"),
-    unit: `Unit ${currentUnitId}`,
-    st2Score: st2Score,
-    maxSt2Score: maxSt2Score,
-    st3Score: st3Score,
-    totalQuizScore: st2Score + st3Score,
-    maxQuizScore: maxSt2Score + 3,
-    skillBreakdown: skillBreakdown,
-    quizDetails: quizDetails,
-    audioCount: totalAudioCount,
-    hasAudios: totalAudioCount > 0,
-    audioData: recordedAudios,
-    teacherGrade: null,
-    teacherFeedback: null
-  };
-
-  submissionsDB.unshift(newSubmission);
-  localStorage.setItem('a1_submissions', JSON.stringify(submissionsDB));
-  addXP(50);
-  saveUnitProgress();
-  launchConfetti();
-
-  const cloudUrl = getCloudUrl();
-  if (cloudUrl) {
-    syncToGoogleCloud({ action: "submitUnit", ...newSubmission }, cloudUrl);
-  }
-
-  alert(`🎉 CHÚC MỪNG!\nBài làm của bạn (${currentUser.name}) đã được lưu thành công trên hệ thống.\n- Điểm từ vựng (Trạm 2): ${st2Score} / ${maxSt2Score}\n- Điểm mẫu câu (Trạm 3): ${st3Score} / 3\n- Tổng tiến độ 4 kỹ năng: ${skillBreakdown.overall}%\n- Số file bài nói đã ghi âm: ${totalAudioCount} file.\nGiáo viên sẽ nghe bài thu âm và gửi nhận xét sớm nhất!`);
-  navigate('home');
 }
 
-function syncToGoogleCloud(payload, url) {
-  if (!url) return;
-  fetch(url, {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload)
-  }).then(() => {
-    console.log("Synced to Google Cloud successfully.");
-  }).catch(err => {
-    console.warn("Cloud sync error: ", err);
-  });
+async function syncToGoogleCloud(payload, url) {
+  if (!url) return { ok: false, error: "Chưa cấu hình URL Google Apps Script." };
+  try {
+    const resp = await fetch(url, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload)
+    });
+    if (!resp.ok) {
+      return { ok: false, error: `HTTP ${resp.status}` };
+    }
+    const text = await resp.text();
+    try {
+      const data = JSON.parse(text);
+      if (data && data.status === 'error') {
+        return { ok: false, error: data.message || "Apps Script trả về lỗi." };
+      }
+      return { ok: true, data };
+    } catch (parseErr) {
+      // Apps Script có thể trả về HTML trang lỗi đăng nhập nếu chưa bật quyền "Anyone"
+      if (text && text.includes('accounts.google.com')) {
+        return { ok: false, error: "Web App chưa mở quyền truy cập 'Anyone' (Bất kỳ ai)." };
+      }
+      return { ok: true, data: text };
+    }
+  } catch (err) {
+    console.warn("Cloud sync error (trying no-cors fallback):", err);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { ok: false, error: "Thiết bị đang ngoại tuyến (Offline)." };
+    }
+    try {
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return { ok: true, unverified: true };
+    } catch (fallbackErr) {
+      return { ok: false, error: fallbackErr.message || "Không thể kết nối máy chủ." };
+    }
+  }
 }
 
-function syncConfigToCloud() {
+async function syncConfigToCloud() {
   const url = getCloudUrl();
-  if (!url) return;
-  syncToGoogleCloud({
+  if (!url) return { ok: false, error: "Chưa có URL Google Apps Script." };
+  return await syncToGoogleCloud({
     action: "saveConfig",
     classesDB,
     customUnitsDB,
@@ -2836,7 +2911,7 @@ function renderClassManager() {
   pillsBox.innerHTML = html;
 }
 
-function addNewClass() {
+async function addNewClass() {
   const input = document.getElementById('input-new-class-name');
   if (!input) return;
   const name = input.value.trim();
@@ -2850,13 +2925,22 @@ function addNewClass() {
   }
   classesDB.push(name);
   localStorage.setItem('a1_classes', JSON.stringify(classesDB));
-  syncConfigToCloud();
   input.value = '';
   populateClassDropdowns();
   renderClassManager();
+
+  const res = await syncConfigToCloud();
+  if (!res.ok) {
+    alert(`⚠️ Đã thêm lớp "${name}" trên máy này nhưng CHƯA lưu được lên Google Sheet:\n${res.error}\n\nHọc viên sẽ chưa thấy lớp này cho đến khi đồng bộ thành công.`);
+    return;
+  }
+  const customUrl = (localStorage.getItem('a1_apps_script_url') || '').trim();
+  if (customUrl && customUrl !== DEFAULT_APPS_SCRIPT_URL) {
+    alert(`✅ Đã lưu lớp "${name}" lên Google Sheet cá nhân của bạn.\n\n⚠️ LƯU Ý: Bạn đang dùng URL riêng lưu trong trình duyệt này (khác với DEFAULT_APPS_SCRIPT_URL trong file app.js). Học viên trên thiết bị khác sẽ KHÔNG thấy lớp này trừ khi bạn cập nhật DEFAULT_APPS_SCRIPT_URL trong app.js và đẩy lên GitHub.`);
+  }
 }
 
-function deleteClass(clsName) {
+async function deleteClass(clsName) {
   if (classesDB.length <= 1) {
     alert("Cần giữ lại ít nhất 1 lớp học.");
     return;
@@ -2864,12 +2948,16 @@ function deleteClass(clsName) {
   if (!confirm(`Bạn có chắc muốn xóa lớp "${clsName}" khỏi danh sách? (Các bài nộp cũ vẫn được giữ lại)`)) return;
   classesDB = classesDB.filter(c => c !== clsName);
   localStorage.setItem('a1_classes', JSON.stringify(classesDB));
-  syncConfigToCloud();
   if (selectedTeacherClass === clsName) selectedTeacherClass = 'all';
   populateClassDropdowns();
   renderClassManager();
   renderSubmissionsTable();
   updateDashboardKPIs();
+
+  const res = await syncConfigToCloud();
+  if (!res.ok) {
+    alert(`⚠️ Đã xóa lớp "${clsName}" trên máy này nhưng lỗi đồng bộ Google Sheet: ${res.error}`);
+  }
 }
 
 function selectTeacherClass(clsName) {
