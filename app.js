@@ -564,6 +564,9 @@ document.addEventListener('DOMContentLoaded', () => {
     syncFromGoogleCloud(true);
   }
 
+  // Check In-App Browser (Zalo, Facebook Messenger, TikTok...) which blocks Microphone on mobile
+  showInAppBrowserWarningIfNeeded();
+
   // Support direct teacher link ?teacher=1 or require student login
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('teacher') === '1') {
@@ -2269,7 +2272,7 @@ async function startSimTurnRecording(scenId, step) {
 
   audioChunks = [];
   try {
-    activeMediaRecorder = new MediaRecorder(stream);
+    activeMediaRecorder = createCompatibleMediaRecorder(stream);
   } catch (e) {
     alert("Lỗi MediaRecorder: " + e.message);
     return;
@@ -2312,7 +2315,7 @@ async function startSimTurnRecording(scenId, step) {
   };
 
   activeMediaRecorder.onstop = () => {
-    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+    const audioBlob = buildRecordedAudioBlob(audioChunks, activeMediaRecorder);
     const reader = new FileReader();
     reader.readAsDataURL(audioBlob);
     reader.onloadend = () => {
@@ -2468,12 +2471,67 @@ function playFullConversation(scenId) {
 }
 
 // ================= 7. PERSISTENT AUDIO RECORDING ENGINE =================
+function isInAppBrowser() {
+  const ua = navigator.userAgent || '';
+  return /Zalo|FBAN|FBAV|Messenger|Instagram|Line\/|TikTok/i.test(ua);
+}
+
+function showInAppBrowserWarningIfNeeded() {
+  if (!isInAppBrowser() || document.getElementById('inapp-browser-banner')) return;
+  const banner = document.createElement('div');
+  banner.id = 'inapp-browser-banner';
+  banner.className = 'bg-amber-50 border-b border-amber-300 text-amber-900 px-4 py-2.5 text-xs flex items-center justify-between gap-3 sticky top-0 z-50';
+  banner.innerHTML = `
+    <div class="leading-snug">
+      <strong>⚠️ Đang mở trong Zalo/Facebook:</strong> Micro có thể bị chặn. Hãy bấm dấu <strong>(⋯)</strong> ở góc trên phải → chọn <strong>Mở bằng Safari</strong> (iPhone) hoặc <strong>Mở bằng trình duyệt</strong> (Android) để thu âm &amp; nộp bài mượt nhất!
+    </div>
+    <button onclick="this.parentElement.remove()" class="px-2 py-1 rounded-lg bg-amber-200/70 hover:bg-amber-300 font-bold shrink-0">Đóng</button>
+  `;
+  document.body.prepend(banner);
+}
+
+function getSupportedAudioMimeType() {
+  if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4;codecs=mp4a.40.2',
+    'audio/mp4',
+    'audio/aac'
+  ];
+  for (const type of candidates) {
+    try {
+      if (MediaRecorder.isTypeSupported(type)) return type;
+    } catch (e) {}
+  }
+  return '';
+}
+
+function createCompatibleMediaRecorder(stream) {
+  const mimeType = getSupportedAudioMimeType();
+  const options = { audioBitsPerSecond: 32000 };
+  if (mimeType) options.mimeType = mimeType;
+  try {
+    return new MediaRecorder(stream, options);
+  } catch (e) {
+    return new MediaRecorder(stream);
+  }
+}
+
+function buildRecordedAudioBlob(chunks, recorder) {
+  const mimeType = (recorder && recorder.mimeType) || getSupportedAudioMimeType() || 'audio/webm';
+  return new Blob(chunks, { type: mimeType });
+}
+
 async function getAudioStream() {
-  if (persistentAudioStream && persistentAudioStream.getAudioTracks().some(t => t.readyState === 'live')) {
+  if (persistentAudioStream && persistentAudioStream.getAudioTracks().some(t => t.readyState === 'live' && t.enabled)) {
     return persistentAudioStream;
   }
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    alert("Trình duyệt không hỗ trợ ghi âm HTML5 MediaDevices.");
+    const extra = isInAppBrowser()
+      ? "\n\nBạn đang mở trong Zalo/Facebook. Hãy bấm (⋯) ở góc trên phải và chọn 'Mở bằng Safari / Chrome'!"
+      : "";
+    alert("Trình duyệt không hỗ trợ ghi âm HTML5 MediaDevices." + extra);
     return null;
   }
   try {
@@ -2481,9 +2539,14 @@ async function getAudioStream() {
     persistentAudioStream.getAudioTracks().forEach(track => {
       track.onended = () => { persistentAudioStream = null; };
     });
+    updateMicStatusUI('granted');
     return persistentAudioStream;
   } catch (err) {
-    alert("Vui lòng cho phép quyền Microphone trên trình duyệt: " + err.message);
+    updateMicStatusUI('denied');
+    const extra = isInAppBrowser()
+      ? "\n\n💡 Bạn đang mở trong Zalo/Facebook nên Micro bị chặn. Hãy bấm dấu (⋯) ở góc trên phải → chọn 'Mở bằng Safari' (iPhone) hoặc 'Mở bằng trình duyệt' (Android)!"
+      : "\n\n💡 Hãy kiểm tra Cài đặt trình duyệt / Cài đặt điện thoại để cho phép quyền Micro cho trang web.";
+    alert("Không thể truy cập Microphone (" + err.message + ")." + extra);
     return null;
   }
 }
@@ -2532,7 +2595,7 @@ async function toggleReflexRecording(reflexId) {
 
   audioChunks = [];
   try {
-    activeMediaRecorder = new MediaRecorder(stream);
+    activeMediaRecorder = createCompatibleMediaRecorder(stream);
   } catch (e) {
     alert("MediaRecorder error: " + e.message);
     return;
@@ -2544,7 +2607,7 @@ async function toggleReflexRecording(reflexId) {
   };
 
   activeMediaRecorder.onstop = () => {
-    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+    const audioBlob = buildRecordedAudioBlob(audioChunks, activeMediaRecorder);
     const audioUrl = URL.createObjectURL(audioBlob);
     playElem.src = audioUrl;
     playBox.classList.remove('hidden');
@@ -2605,7 +2668,7 @@ async function toggleScenarioRecording(scenId) {
 
   audioChunks = [];
   try {
-    activeMediaRecorder = new MediaRecorder(stream);
+    activeMediaRecorder = createCompatibleMediaRecorder(stream);
   } catch (e) {
     alert("MediaRecorder error: " + e.message);
     return;
@@ -2617,7 +2680,7 @@ async function toggleScenarioRecording(scenId) {
   };
 
   activeMediaRecorder.onstop = () => {
-    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+    const audioBlob = buildRecordedAudioBlob(audioChunks, activeMediaRecorder);
     const audioUrl = URL.createObjectURL(audioBlob);
     playElem.src = audioUrl;
     playBox.classList.remove('hidden');
@@ -2657,13 +2720,18 @@ function speakWord(word) {
 
 function testOralPronunciation(targetWord, index) {
   const recognition = getSpeechRecognizer();
+  const status = document.getElementById(`oral-status-${index}`);
   if (!recognition) {
-    alert("Trình duyệt không hỗ trợ Web Speech Recognition. Khuyên dùng Google Chrome hoặc Microsoft Edge.");
+    if (status) {
+      status.innerText = "Thiết bị chưa hỗ trợ chấm phát âm tự động (nên dùng Chrome)";
+      status.className = "text-[11px] font-bold text-amber-600";
+    } else {
+      alert("Trình duyệt không hỗ trợ Web Speech Recognition. Khuyên dùng Google Chrome hoặc Microsoft Edge.");
+    }
     return;
   }
 
   const btn = document.getElementById(`mic-btn-${index}`);
-  const status = document.getElementById(`oral-status-${index}`);
 
   btn.classList.add('bg-rose-500', 'text-white', 'recording-pulse');
   status.innerText = "Đang lắng nghe...";
