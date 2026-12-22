@@ -321,7 +321,7 @@
           <div>
             <span class="text-xs font-bold text-indigo-600 uppercase tracking-wider">Trạm 2: Luyện tập từ vựng chuẩn A1</span>
             <h3 class="text-lg font-bold text-slate-900 mt-0.5">Luyện tập từ vựng qua 2 dạng bài luân chuyển</h3>
-            <p class="text-xs text-slate-500 mt-0.5">Mỗi Unit kết hợp luân chuyển 2 trong 5 dạng bài tập (Matching, Multiple Choice, Note, T/F/NG, Summary).</p>
+            <p class="text-xs text-slate-500 mt-0.5">Mỗi Unit kết hợp luân chuyển 2 dạng bài tập trọng tâm (Matching, Multiple Choice, Note, T/F/NG, Summary).</p>
           </div>
           <!-- Exercise Mini-Tabs (Dynamically labeled per Unit's 2 rotating tasks) -->
           <div id="vocab-mini-tabs" class="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl">
@@ -365,8 +365,8 @@
           <div class="font-bold text-emerald-900 flex items-center gap-2">
             <i class="fa-solid fa-comment-dots text-emerald-600"></i> Công thức mẫu:
           </div>
-          <p id="st3-formula-q">• Câu hỏi: <strong>What is + [người số ít] + like?</strong></p>
-          <p id="st3-formula-a">• Trả lời: <strong>He is very hardworking, BUT a bit serious.</strong></p>
+          <p id="st3-formula-q">• Câu hỏi: <strong>Mẫu câu hỏi trọng tâm của Unit</strong></p>
+          <p id="st3-formula-a">• Trả lời: <strong>Mẫu câu trả lời tương ứng của Unit</strong></p>
         </div>
 
         <!-- Sentence Building Exercises -->
@@ -425,13 +425,13 @@
           <!-- Scenario Tabs -->
           <div class="flex flex-wrap gap-2" id="scenario-selector-tabs">
             <button onclick="switchRoleplayScenario(1)" id="scen-tab-1" class="scen-btn px-3 py-1.5 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 text-xs font-bold transition shadow-sm">
-              <i class="fa-solid fa-house-user mr-1"></i> TH 1: Minh (Bố &amp; Mẹ)
+              <i class="fa-solid fa-house-user mr-1"></i> Tình huống 1
             </button>
             <button onclick="switchRoleplayScenario(2)" id="scen-tab-2" class="scen-btn px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-slate-50 transition">
-              <i class="fa-solid fa-people-roof mr-1"></i> TH 2: Lan (Anh/Chị/Em &amp; Ông Bà)
+              <i class="fa-solid fa-people-roof mr-1"></i> Tình huống 2
             </button>
             <button onclick="switchRoleplayScenario(3)" id="scen-tab-3" class="scen-btn px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-slate-50 transition">
-              <i class="fa-solid fa-users mr-1"></i> TH 3: Nam (Cô, Chú &amp; Anh Chị Em Họ)
+              <i class="fa-solid fa-users mr-1"></i> Tình huống 3
             </button>
           </div>
 
@@ -444,7 +444,7 @@
         <!-- SUBMIT ENTIRE UNIT -->
         <div class="pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div class="text-xs text-slate-500">
-            <i class="fa-solid fa-cloud-arrow-up text-blue-500"></i> Bài nộp gồm điểm 5 dạng bài tập và các file thu âm nói sẽ được chuyển tới giáo viên.
+            <i class="fa-solid fa-cloud-arrow-up text-blue-500"></i> Bài nộp gồm điểm các bài tập và các file thu âm nói sẽ được chuyển tới giáo viên.
           </div>
           <button onclick="submitEntireUnit()" class="w-full sm:w-auto px-8 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl font-extrabold text-sm shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-2 transform active:scale-95">
             <i class="fa-solid fa-paper-plane"></i> <span id="btn-submit-unit-label">Hoàn thành &amp; Nộp bài</span>
@@ -680,38 +680,6 @@
       <div class="flex justify-end gap-2 pt-2">
         <button onclick="closeTeacherLoginModal()" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700">Hủy</button>
         <button id="btn-teacher-login-submit" onclick="submitTeacherLogin()" class="btn-3d px-5 py-2 bg-indigo-600 hover:bg-indigo-700 border-b-2 border-indigo-800 text-white rounded-xl text-xs font-extrabold">Đăng nhập</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL: CHANGE TEACHER PIN -->
-  <div id="pin-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
-          <i class="fa-solid fa-key text-amber-500"></i> Cài đặt Mã PIN Giáo viên
-        </h3>
-        <button onclick="closePinModal()" class="text-slate-400 hover:text-slate-600 text-lg">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-      <div class="space-y-3 text-xs">
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Mã PIN hiện tại</label>
-          <input type="password" id="pin-current-input" placeholder="Nhập PIN hiện tại..." class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500">
-        </div>
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Mã PIN mới (từ 4 ký tự/số trở lên)</label>
-          <input type="password" id="pin-new-input" placeholder="Nhập PIN mới..." class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500">
-        </div>
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Xác nhận mã PIN mới</label>
-          <input type="password" id="pin-confirm-input" placeholder="Nhập lại PIN mới..." class="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500">
-        </div>
-      </div>
-      <div class="flex justify-end gap-2 pt-2">
-        <button onclick="closePinModal()" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700">Hủy</button>
-        <button onclick="saveCustomPin()" class="btn-3d px-5 py-2 bg-amber-500 hover:bg-amber-600 border-b-2 border-amber-700 text-slate-900 rounded-xl text-xs font-extrabold">Lưu mã PIN</button>
       </div>
     </div>
   </div>
