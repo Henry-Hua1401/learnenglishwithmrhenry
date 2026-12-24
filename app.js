@@ -1144,16 +1144,17 @@ function renderStation1Vocab() {
           <button onclick="speakWord('${v.word}')" title="Nghe phát âm chuẩn" class="w-8 h-8 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-700 flex items-center justify-center transition">
             <i class="fa-solid fa-volume-high text-xs"></i>
           </button>
-          <button onclick="testOralPronunciation('${v.word}', ${index})" id="mic-btn-${index}" title="Bấm để đọc to kiểm tra âm" class="w-8 h-8 rounded-lg bg-slate-200 hover:bg-emerald-100 hover:text-emerald-700 text-slate-700 flex items-center justify-center transition">
+          <button onclick="testOralPronunciation(${index})" id="mic-btn-${index}" title="Bấm để đọc to kiểm tra âm" class="w-8 h-8 rounded-lg bg-slate-200 hover:bg-emerald-100 hover:text-emerald-700 text-slate-700 flex items-center justify-center transition">
             <i class="fa-solid fa-microphone text-xs"></i>
           </button>
         </div>
       </div>
 
-      <div class="text-xs text-slate-700 pt-1 border-t border-slate-200/60 flex items-center justify-between">
+      <div class="text-xs text-slate-700 pt-1 border-t border-slate-200/60 flex items-center justify-between gap-2">
         <span>Nghĩa: <strong>${v.vn}</strong></span>
-        <span id="oral-status-${index}" class="text-[11px] font-semibold text-slate-400">Chưa kiểm tra</span>
+        <span id="oral-status-${index}" class="text-[11px] font-semibold text-slate-400 text-right">Chưa kiểm tra</span>
       </div>
+      <audio id="st1-audio-play-${index}" controls class="hidden w-full h-8 mt-1"></audio>
       <div class="text-[10px] text-slate-400 italic">${v.cue}</div>
     `;
     container.appendChild(card);
@@ -2065,7 +2066,7 @@ function showInAppBrowserWarningIfNeeded() {
   if (!isInAppBrowser() || document.getElementById('inapp-browser-banner')) return;
   const banner = document.createElement('div');
   banner.id = 'inapp-browser-banner';
-  banner.className = 'bg-amber-50 border-b border-amber-300 text-amber-900 px-4 py-2.5 text-xs flex items-center justify-between gap-3 sticky top-0 z-50';
+  banner.className = 'bg-amber-50 border-b border-amber-300 text-amber-900 px-4 py-2.5 text-xs flex items-center justify-between gap-3 fixed top-0 left-0 right-0 z-[60] shadow-md';
   banner.innerHTML = `
     <div class="leading-snug">
       <strong>⚠️ Đang mở trong Zalo/Facebook:</strong> Micro có thể bị chặn. Hãy bấm dấu <strong>(⋯)</strong> ở góc trên phải → chọn <strong>Mở bằng Safari</strong> (iPhone) hoặc <strong>Mở bằng trình duyệt</strong> (Android) để thu âm &amp; nộp bài mượt nhất!
@@ -2136,8 +2137,24 @@ async function getAudioStream() {
   }
 }
 
+function releasePersistentAudioStream() {
+  if (persistentAudioStream) {
+    try {
+      persistentAudioStream.getTracks().forEach(t => t.stop());
+    } catch (e) {}
+    persistentAudioStream = null;
+  }
+}
+
 // Single Persistent Speech Recognizer Instance for Station 1
 let sharedRecognition = null;
+let activeSt1Recognition = null;
+let activeSt1BtnIndex = null;
+let st1FallbackRecorder = null;
+let st1FallbackChunks = [];
+let st1FallbackIndex = null;
+let st1FallbackAutoStopTimer = null;
+
 function getSpeechRecognizer() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) return null;
@@ -2303,55 +2320,206 @@ function speakWord(word) {
   }
 }
 
-function testOralPronunciation(targetWord, index) {
-  const recognition = getSpeechRecognizer();
+function resetSt1MicButton(index) {
+  const btn = document.getElementById(`mic-btn-${index}`);
+  if (btn) {
+    btn.classList.remove('bg-rose-500', 'bg-amber-500', 'text-white', 'recording-pulse');
+    if (!btn.classList.contains('bg-emerald-100') && !btn.classList.contains('bg-amber-100')) {
+      btn.classList.add('bg-slate-200', 'text-slate-700');
+    }
+  }
+}
+
+async function toggleStation1FallbackRecord(index) {
   const status = document.getElementById(`oral-status-${index}`);
-  if (!recognition) {
+  const btn = document.getElementById(`mic-btn-${index}`);
+  const audioEl = document.getElementById(`st1-audio-play-${index}`);
+
+  // If currently recording this same word, stop it
+  if (st1FallbackRecorder && st1FallbackRecorder.state === 'recording' && st1FallbackIndex === index) {
+    clearTimeout(st1FallbackAutoStopTimer);
+    st1FallbackRecorder.stop();
+    return;
+  }
+
+  // If recording another word, stop previous first
+  if (st1FallbackRecorder && st1FallbackRecorder.state === 'recording') {
+    clearTimeout(st1FallbackAutoStopTimer);
+    try { st1FallbackRecorder.stop(); } catch (e) {}
+  }
+
+  const stream = await getAudioStream();
+  if (!stream) {
     if (status) {
-      status.innerText = "Thiết bị chưa hỗ trợ chấm phát âm tự động (nên dùng Chrome)";
-      status.className = "text-[11px] font-bold text-amber-600";
-    } else {
-      alert("Trình duyệt không hỗ trợ Web Speech Recognition. Khuyên dùng Google Chrome hoặc Microsoft Edge.");
+      status.innerText = isInAppBrowser()
+        ? "Hãy mở bằng Safari / Chrome"
+        : "Chưa cấp quyền Micro";
+      status.className = "text-[11px] font-bold text-rose-600 text-right";
     }
     return;
   }
 
-  const btn = document.getElementById(`mic-btn-${index}`);
+  st1FallbackChunks = [];
+  st1FallbackIndex = index;
+  try {
+    st1FallbackRecorder = createCompatibleMediaRecorder(stream);
+  } catch (e) {
+    if (status) {
+      status.innerText = "Thiết bị không hỗ trợ thu âm";
+      status.className = "text-[11px] font-bold text-rose-600 text-right";
+    }
+    return;
+  }
 
-  btn.classList.add('bg-rose-500', 'text-white', 'recording-pulse');
-  status.innerText = "Đang lắng nghe...";
-  status.className = "text-[11px] font-bold text-rose-500";
+  st1FallbackRecorder.ondataavailable = (ev) => {
+    if (ev.data && ev.data.size > 0) st1FallbackChunks.push(ev.data);
+  };
+
+  st1FallbackRecorder.onstop = () => {
+    clearTimeout(st1FallbackAutoStopTimer);
+    const blob = buildRecordedAudioBlob(st1FallbackChunks, st1FallbackRecorder);
+    const url = URL.createObjectURL(blob);
+    if (audioEl) {
+      audioEl.src = url;
+      audioEl.classList.remove('hidden');
+    }
+    if (btn) {
+      btn.className = "w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center transition";
+    }
+    if (status) {
+      status.innerHTML = `<i class="fa-solid fa-check text-emerald-600"></i> Đã thu âm — bấm nghe lại`;
+      status.className = "text-[11px] font-bold text-emerald-600 text-right";
+    }
+    st1FallbackIndex = null;
+  };
+
+  if (btn) {
+    btn.className = "w-8 h-8 rounded-lg bg-rose-500 text-white flex items-center justify-center transition recording-pulse";
+  }
+  if (status) {
+    status.innerText = "Đang thu âm... (bấm lại để dừng)";
+    status.className = "text-[11px] font-bold text-rose-500 text-right";
+  }
+
+  st1FallbackRecorder.start();
+  // Tự động dừng sau 5 giây để tránh quên tắt trên điện thoại
+  st1FallbackAutoStopTimer = setTimeout(() => {
+    if (st1FallbackRecorder && st1FallbackRecorder.state === 'recording' && st1FallbackIndex === index) {
+      st1FallbackRecorder.stop();
+    }
+  }, 5000);
+}
+
+function testOralPronunciation(index) {
+  const vocabItem = (getActiveUnitContent().vocab || [])[index];
+  const targetWord = vocabItem ? String(vocabItem.word || '') : '';
+  const btn = document.getElementById(`mic-btn-${index}`);
+  const status = document.getElementById(`oral-status-${index}`);
+
+  // Always check SpeechRecognition support fresh
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    // Fallback sang thu âm & nghe lại bằng MediaRecorder (hỗ trợ iPhone Safari, Firefox...)
+    toggleStation1FallbackRecord(index);
+    return;
+  }
+
+  // Stop any previous recognition cleanly
+  if (activeSt1Recognition) {
+    try { activeSt1Recognition.abort(); } catch (e) {}
+    if (activeSt1BtnIndex !== null) resetSt1MicButton(activeSt1BtnIndex);
+    activeSt1Recognition = null;
+  }
+
+  // Giải phóng luồng getUserMedia nền để tránh xung đột phần cứng micro trên Android/iOS
+  releasePersistentAudioStream();
+
+  let gotOutcome = false;
+  const recognition = new SpeechRec();
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  activeSt1Recognition = recognition;
+  activeSt1BtnIndex = index;
+
+  if (btn) {
+    btn.className = "w-8 h-8 rounded-lg bg-rose-500 text-white flex items-center justify-center transition recording-pulse";
+  }
+  if (status) {
+    status.innerText = "Đang lắng nghe...";
+    status.className = "text-[11px] font-bold text-rose-500 text-right";
+  }
+
+  recognition.onresult = (event) => {
+    gotOutcome = true;
+    const transcript = (event.results[0][0].transcript || '').toLowerCase().trim();
+    if (transcript.includes(targetWord.toLowerCase())) {
+      if (status) {
+        status.innerHTML = `<i class="fa-solid fa-check text-emerald-600"></i> Chuẩn: "${transcript}"`;
+        status.className = "text-[11px] font-bold text-emerald-600 text-right";
+      }
+      if (btn) {
+        btn.className = "w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center transition";
+      }
+    } else {
+      if (status) {
+        status.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Nghe là: "${transcript}"`;
+        status.className = "text-[11px] font-bold text-amber-600 text-right";
+      }
+      if (btn) {
+        btn.className = "w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center transition";
+      }
+    }
+  };
+
+  recognition.onerror = (event) => {
+    gotOutcome = true;
+    const errCode = event && event.error ? event.error : 'unknown';
+    let msg = `Lỗi mic (${errCode})`;
+    if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+      updateMicStatusUI('denied');
+      msg = isInAppBrowser()
+        ? "Bị chặn trong Zalo/FB — mở Safari/Chrome"
+        : "Chưa cấp quyền Micro";
+    } else if (errCode === 'no-speech') {
+      msg = "Chưa nghe thấy giọng, thử lại nhé";
+    } else if (errCode === 'audio-capture') {
+      msg = "Không tìm thấy Micro trên thiết bị";
+    } else if (errCode === 'network') {
+      msg = "Lỗi mạng khi nhận diện giọng nói";
+    } else if (errCode === 'aborted') {
+      msg = "Đã dừng lắng nghe";
+    }
+    resetSt1MicButton(index);
+    if (status) {
+      status.innerText = msg;
+      status.className = "text-[11px] font-bold text-rose-500 text-right";
+    }
+  };
+
+  recognition.onend = () => {
+    if (activeSt1Recognition === recognition) {
+      activeSt1Recognition = null;
+      activeSt1BtnIndex = null;
+    }
+    if (!gotOutcome) {
+      resetSt1MicButton(index);
+      if (status) {
+        status.innerText = "Chưa nghe thấy giọng, bấm thử lại";
+        status.className = "text-[11px] font-bold text-slate-500 text-right";
+      }
+    }
+  };
 
   try {
     recognition.start();
   } catch (e) {
-    // If already started, stop and restart
-    try {
-      recognition.stop();
-      setTimeout(() => recognition.start(), 100);
-    } catch (err) {}
+    // Nếu thiết bị báo lỗi khi gọi SpeechRecognition, tự chuyển sang chế độ thu âm thường
+    activeSt1Recognition = null;
+    activeSt1BtnIndex = null;
+    resetSt1MicButton(index);
+    toggleStation1FallbackRecord(index);
   }
-
-  recognition.onresult = (event) => {
-    const transcript = event.results[0][0].transcript.toLowerCase().trim();
-    btn.classList.remove('bg-rose-500', 'text-white', 'recording-pulse');
-
-    if (transcript.includes(targetWord.toLowerCase())) {
-      status.innerHTML = `<i class="fa-solid fa-check text-emerald-600"></i> Chuẩn: "${transcript}"`;
-      status.className = "text-[11px] font-bold text-emerald-600";
-      btn.className = "w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center transition";
-    } else {
-      status.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Nghe là: "${transcript}"`;
-      status.className = "text-[11px] font-bold text-amber-600";
-      btn.className = "w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center transition";
-    }
-  };
-
-  recognition.onerror = () => {
-    btn.classList.remove('bg-rose-500', 'text-white', 'recording-pulse');
-    status.innerText = "Lỗi mic hoặc chưa nói";
-    status.className = "text-[11px] font-bold text-slate-400";
-  };
 }
 
 // ================= 8. SUBMIT ENTIRE UNIT =================
