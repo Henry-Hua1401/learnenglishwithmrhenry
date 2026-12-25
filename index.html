@@ -57,9 +57,62 @@
       transform: rotate(-90deg);
       transform-origin: 50% 50%;
     }
+
+    /* ================= CHRISTMAS THEME ================= */
+    body.theme-christmas {
+      background-color: #fbf8f3;
+      background-image: radial-gradient(circle at 15% 20%, rgba(185, 28, 28, 0.03), transparent 40%),
+                        radial-gradient(circle at 85% 15%, rgba(22, 101, 52, 0.04), transparent 40%);
+    }
+    #snow-container {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 45;
+    }
+    .snowflake {
+      position: absolute;
+      top: -12px;
+      color: #ffffff;
+      text-shadow: 0 0 6px rgba(148, 163, 184, 0.45);
+      user-select: none;
+      pointer-events: none;
+      animation-name: snowfall;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+    @keyframes snowfall {
+      0% { transform: translateY(-12px) translateX(0px) rotate(0deg); opacity: 0; }
+      10% { opacity: 0.9; }
+      50% { transform: translateY(50vh) translateX(18px) rotate(180deg); }
+      90% { opacity: 0.8; }
+      100% { transform: translateY(104vh) translateX(-12px) rotate(360deg); opacity: 0; }
+    }
+    @keyframes xmas-twinkle {
+      0%, 100% { opacity: 0.45; transform: scale(0.92); }
+      50% { opacity: 1; transform: scale(1.18); }
+    }
+    .xmas-light {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      display: inline-block;
+      animation: xmas-twinkle 1.8s infinite ease-in-out;
+    }
+    @keyframes xmas-float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    .xmas-float {
+      animation: xmas-float 3.6s ease-in-out infinite;
+    }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+<body class="theme-christmas bg-[#fbf8f3] text-slate-800 min-h-screen flex flex-col">
+
+  <!-- CHRISTMAS SNOWFALL LAYER (pointer-events: none, never blocks taps/clicks) -->
+  <div id="snow-container" aria-hidden="true"></div>
 
   <!-- PROTOCOL DETECTOR BANNER (Shown ONLY when opened via file://) -->
   <div id="file-protocol-alert" class="hidden bg-amber-400 text-slate-950 px-4 py-2.5 text-xs sm:text-sm font-semibold shadow-md border-b border-amber-500">
@@ -75,20 +128,31 @@
   </div>
 
   <!-- TOP NAVBAR -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+  <header class="bg-[#fffdf9]/95 backdrop-blur border-b-2 border-red-200/80 sticky top-0 z-50 shadow-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
       <div class="flex items-center space-x-3 cursor-pointer" onclick="navigate('home')">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-cyan-500 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-blue-500/20">
+        <div class="relative w-10 h-10 rounded-xl bg-gradient-to-tr from-green-800 via-green-700 to-red-700 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-red-900/20">
           <i class="fa-solid fa-microphone-lines"></i>
+          <!-- Santa Hat SVG on Logo -->
+          <svg class="w-6 h-6 absolute -top-3 -left-2 -rotate-12 pointer-events-none drop-shadow-sm" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M10 42C14 20 34 10 52 24C44 26 40 34 38 42H10Z" fill="#DC2626"/>
+            <rect x="8" y="39" width="32" height="9" rx="4.5" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+            <circle cx="53" cy="25" r="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+          </svg>
         </div>
         <div>
-          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">A1 Communication Portal</h1>
-          <p class="text-xs text-slate-500 hidden sm:block">Speak Now 1 & English Vocab in Use</p>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">A1 Communication Portal <span class="text-red-600 text-sm" title="Merry Christmas!">🎄</span></h1>
+          <p class="text-xs text-slate-500 hidden sm:block">Speak Now 1 &amp; English Vocab in Use</p>
         </div>
       </div>
 
       <!-- Navigation & User Status -->
       <div class="flex items-center space-x-2 sm:space-x-3">
+        <!-- Toggle Christmas Snow -->
+        <button onclick="toggleChristmasSnow()" id="btn-snow-toggle" class="w-8 h-8 rounded-full bg-red-50 hover:bg-red-100 border border-red-200 text-sky-600 flex items-center justify-center text-xs transition shrink-0" title="Bật/Tắt hiệu ứng tuyết rơi">
+          <i class="fa-regular fa-snowflake"></i>
+        </button>
+
         <!-- Gamification XP & Streak Pill -->
         <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-800 shadow-sm">
           <span class="flex items-center gap-1 text-amber-600"><i class="fa-solid fa-bolt"></i> <span id="nav-xp">0</span> XP</span>
@@ -121,6 +185,24 @@
         </button>
       </div>
     </div>
+    <!-- Subtle Festive Fairy Lights Bar -->
+    <div class="h-2 w-full bg-gradient-to-r from-green-900 via-red-900 to-green-900 flex items-center justify-around px-2 overflow-hidden" aria-hidden="true">
+      <span class="xmas-light bg-amber-300" style="animation-delay:0s"></span>
+      <span class="xmas-light bg-rose-400" style="animation-delay:0.4s"></span>
+      <span class="xmas-light bg-emerald-300" style="animation-delay:0.8s"></span>
+      <span class="xmas-light bg-amber-200" style="animation-delay:1.2s"></span>
+      <span class="xmas-light bg-red-400" style="animation-delay:0.2s"></span>
+      <span class="xmas-light bg-yellow-300" style="animation-delay:0.6s"></span>
+      <span class="xmas-light bg-emerald-300" style="animation-delay:1.0s"></span>
+      <span class="xmas-light bg-rose-300" style="animation-delay:1.4s"></span>
+      <span class="xmas-light bg-amber-300 hidden sm:inline-block" style="animation-delay:0.3s"></span>
+      <span class="xmas-light bg-emerald-200 hidden sm:inline-block" style="animation-delay:0.7s"></span>
+      <span class="xmas-light bg-red-400 hidden sm:inline-block" style="animation-delay:1.1s"></span>
+      <span class="xmas-light bg-amber-200 hidden sm:inline-block" style="animation-delay:1.5s"></span>
+      <span class="xmas-light bg-rose-300 hidden md:inline-block" style="animation-delay:0.5s"></span>
+      <span class="xmas-light bg-emerald-300 hidden md:inline-block" style="animation-delay:0.9s"></span>
+      <span class="xmas-light bg-yellow-200 hidden md:inline-block" style="animation-delay:1.3s"></span>
+    </div>
   </header>
 
   <!-- CONFETTI CELEBRATION CANVAS -->
@@ -131,38 +213,55 @@
 
     <!-- VIEW 1: STUDENT - UNIT SELECTOR (HOME) -->
     <div id="view-home" class="space-y-6">
-      <!-- Hero Welcome Banner (Gamified Adventure) -->
-      <div class="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 rounded-3xl p-6 sm:p-8 text-white shadow-xl border-b-4 border-emerald-800 relative overflow-hidden">
-        <div class="relative z-10 max-w-2xl">
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-400 text-slate-900 shadow-sm mb-3">
-            <i class="fa-solid fa-compass"></i> Hành trình chinh phục Tiếng Anh A1
-          </span>
-          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Khóa học Tiếng Anh Giao Tiếp A1</h2>
-          <p class="text-sm sm:text-base text-emerald-50 mt-2 leading-relaxed">
-            Chinh phục từng trạm từ vựng chủ động, phát âm chuẩn IPA, sóng âm luyện nói trực tiếp và đóng vai hội thoại 2 chiều!
-          </p>
-          <div class="mt-5 flex flex-wrap gap-3">
-            <button onclick="quickStartUnit(1)" class="btn-3d px-5 py-3 bg-amber-400 hover:bg-amber-300 text-slate-900 border-b-4 border-amber-600 rounded-2xl font-extrabold text-sm shadow-lg transition flex items-center gap-2">
-              <i class="fa-solid fa-play"></i> Bắt đầu từ Unit 1 (Personal Info)
-            </button>
-            <button onclick="quickStartUnit(4)" class="btn-3d px-5 py-3 bg-white/15 hover:bg-white/25 text-white border border-white/30 rounded-2xl font-extrabold text-sm transition flex items-center gap-2">
-              <i class="fa-solid fa-star text-amber-300"></i> Mở nhanh Unit 4 (Personality)
-            </button>
+      <!-- Hero Welcome Banner (Christmas Edition with Mr. Henry) -->
+      <div class="bg-gradient-to-r from-green-950 via-green-800 to-red-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border-b-4 border-amber-500 relative overflow-hidden">
+        <!-- Subtle Decorative Snowflakes -->
+        <div class="absolute top-3 left-6 text-white/15 text-3xl pointer-events-none select-none" aria-hidden="true">❄</div>
+        <div class="absolute bottom-4 left-1/3 text-amber-300/15 text-2xl pointer-events-none select-none" aria-hidden="true">✦</div>
+        <div class="absolute top-4 right-1/3 text-white/15 text-2xl pointer-events-none select-none" aria-hidden="true">❄</div>
+
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div class="max-w-xl">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-400 text-slate-950 shadow-sm mb-3">
+              <span>🎄</span> Merry Christmas • Hành trình chinh phục Tiếng Anh A1
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Khóa học Tiếng Anh Giao Tiếp A1</h2>
+            <p class="text-sm sm:text-base text-amber-50/95 mt-2 leading-relaxed">
+              Chinh phục từng trạm từ vựng chủ động, phát âm chuẩn IPA, sóng âm luyện nói trực tiếp và đóng vai hội thoại 2 chiều!
+            </p>
+            <div class="mt-5 flex flex-wrap gap-3">
+              <button onclick="quickStartUnit(1)" class="btn-3d px-5 py-3 bg-amber-400 hover:bg-amber-300 text-slate-900 border-b-4 border-amber-600 rounded-2xl font-extrabold text-sm shadow-lg transition flex items-center gap-2">
+                <i class="fa-solid fa-play"></i> Bắt đầu từ Unit 1 (Personal Info)
+              </button>
+              <button onclick="quickStartUnit(4)" class="btn-3d px-5 py-3 bg-white/15 hover:bg-white/25 text-white border border-amber-200/40 rounded-2xl font-extrabold text-sm transition flex items-center gap-2">
+                <i class="fa-solid fa-gift text-amber-300"></i> Mở nhanh Unit 4 (Personality)
+              </button>
+            </div>
           </div>
-        </div>
-        <!-- Vector decorative illustration -->
-        <div class="hidden md:block absolute right-6 bottom-2 opacity-90 pointer-events-none">
-          <svg width="210" height="150" viewBox="0 0 210 150" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="150" cy="75" r="56" fill="white" fill-opacity="0.14"/>
-            <circle cx="150" cy="75" r="40" fill="white" fill-opacity="0.18"/>
-            <path d="M122 92C122 76.536 134.536 64 150 64C165.464 64 178 76.536 178 92V105H122V92Z" fill="#FDE68A"/>
-            <circle cx="150" cy="48" r="16" fill="#FCD34D"/>
-            <rect x="65" y="34" width="54" height="32" rx="12" fill="white" fill-opacity="0.95"/>
-            <path d="M84 66L92 75L98 66H84Z" fill="white" fill-opacity="0.95"/>
-            <text x="77" y="54" fill="#0F766E" font-size="13" font-weight="800" font-family="sans-serif">Hello!</text>
-            <circle cx="48" cy="108" r="14" fill="#A7F3D0" fill-opacity="0.7"/>
-            <path d="M44 108L47 111L53 105" stroke="#065F46" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+
+          <!-- Mr. Henry Christmas Avatar + Speech Bubble -->
+          <div class="flex items-center justify-center lg:justify-end gap-3 sm:gap-4 shrink-0 xmas-float">
+            <!-- Speech Bubble -->
+            <div class="relative bg-white text-slate-900 rounded-2xl px-4 py-3 shadow-xl border-2 border-amber-300 max-w-[205px] sm:max-w-[225px]">
+              <p class="text-xs sm:text-sm font-extrabold text-red-700 leading-snug">
+                “Mr Henry sent a Merry Christmas to you!”
+              </p>
+              <div class="text-[11px] font-semibold text-green-800 mt-1 flex items-center gap-1">
+                <span>🎄</span> Chúc bạn học thật vui! <span>🎁</span>
+              </div>
+              <!-- Bubble tail pointing to Mr. Henry -->
+              <div class="hidden sm:block absolute -right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 bg-white border-r-2 border-t-2 border-amber-300 rotate-45"></div>
+            </div>
+
+            <!-- Mr. Henry Portrait in Festive Circular Frame -->
+            <div class="relative shrink-0">
+              <div class="w-28 h-28 sm:w-36 sm:h-36 rounded-full overflow-hidden ring-4 ring-amber-300 shadow-2xl bg-[#fdf3d7]">
+                <img src="mr_henry_christmas.jpg" alt="Mr Henry wearing Santa outfit" class="w-full h-full object-cover object-top">
+              </div>
+              <span class="absolute -bottom-1 -right-1 text-2xl sm:text-3xl drop-shadow" aria-hidden="true">🎄</span>
+              <span class="absolute -bottom-1 -left-1 text-xl sm:text-2xl drop-shadow" aria-hidden="true">🎁</span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -186,13 +285,18 @@
 
     <!-- VIEW 2: STUDENT LOGIN / REGISTER MODAL (REQUIRED ON ENTRY) -->
     <div id="login-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-      <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in duration-150 border-2 border-emerald-100 my-auto">
+      <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in duration-150 border-2 border-red-200 my-auto">
         <div class="text-center space-y-2">
-          <div class="w-14 h-14 bg-gradient-to-tr from-emerald-500 to-teal-400 text-white rounded-2xl flex items-center justify-center mx-auto text-2xl shadow-lg shadow-emerald-500/30">
+          <div class="relative w-14 h-14 bg-gradient-to-tr from-green-800 to-red-700 text-white rounded-2xl flex items-center justify-center mx-auto text-2xl shadow-lg shadow-red-900/25">
             <i class="fa-solid fa-graduation-cap"></i>
+            <svg class="w-8 h-8 absolute -top-4 -left-3 -rotate-12 pointer-events-none drop-shadow" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <path d="M10 42C14 20 34 10 52 24C44 26 40 34 38 42H10Z" fill="#DC2626"/>
+              <rect x="8" y="39" width="32" height="9" rx="4.5" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+              <circle cx="53" cy="25" r="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+            </svg>
           </div>
-          <h3 class="text-2xl font-extrabold text-slate-900 tracking-tight">Chào mừng bạn! 👋</h3>
-          <p class="text-xs text-slate-500">Đăng nhập hoặc tạo tài khoản học viên riêng để lưu tiến trình, điểm và nhận phản hồi từ giáo viên.</p>
+          <h3 class="text-2xl font-extrabold text-slate-900 tracking-tight">Merry Christmas! 🎄</h3>
+          <p class="text-xs text-slate-500">Đăng nhập hoặc tạo tài khoản học viên riêng để lưu tiến trình, điểm và nhận phản hồi từ Mr. Henry.</p>
         </div>
 
         <!-- Tabs: Đăng nhập / Đăng ký -->
@@ -893,7 +997,48 @@
   </div>
 
   <!-- JAVASCRIPT DATA & LOGIC (FULL 27 UNITS A1) -->
-  <script src="a1_units_data.js"></script>
-  <script src="app.js"></script>
+  <!-- CHRISTMAS SNOWFALL SCRIPT (lightweight, toggleable, no interference with app logic) -->
+  <script>
+    (function () {
+      function renderSnowflakes() {
+        var box = document.getElementById('snow-container');
+        if (!box) return;
+        var off = localStorage.getItem('a1_xmas_snow') === 'off';
+        var btn = document.getElementById('btn-snow-toggle');
+        if (btn) {
+          btn.className = off
+            ? 'w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-400 flex items-center justify-center text-xs transition shrink-0'
+            : 'w-8 h-8 rounded-full bg-red-50 hover:bg-red-100 border border-red-200 text-sky-600 flex items-center justify-center text-xs transition shrink-0';
+        }
+        box.innerHTML = '';
+        if (off) return;
+        var count = window.innerWidth < 640 ? 14 : 28;
+        var symbols = ['❄', '❅', '•'];
+        for (var i = 0; i < count; i++) {
+          var el = document.createElement('span');
+          el.className = 'snowflake';
+          el.textContent = symbols[i % symbols.length];
+          el.style.left = (Math.random() * 100) + 'vw';
+          el.style.fontSize = (9 + Math.random() * 11) + 'px';
+          el.style.animationDuration = (7 + Math.random() * 8) + 's';
+          el.style.animationDelay = (Math.random() * 8) + 's';
+          box.appendChild(el);
+        }
+      }
+      window.toggleChristmasSnow = function () {
+        var off = localStorage.getItem('a1_xmas_snow') === 'off';
+        localStorage.setItem('a1_xmas_snow', off ? 'on' : 'off');
+        renderSnowflakes();
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', renderSnowflakes);
+      } else {
+        renderSnowflakes();
+      }
+    })();
+  </script>
+
+  <script src="a1_units_data.js?v=20261225xmas"></script>
+  <script src="app.js?v=20261225xmas"></script>
 </body>
 </html>
