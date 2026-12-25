@@ -562,6 +562,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // Auto-sync latest classes, edited lessons, and teacher feedback from Google Sheet if configured
   if (getCloudUrl()) {
     syncFromGoogleCloud(true);
+    if (studentSession && studentSession.username && studentSession.password) {
+      fetchStudentFeedback(true);
+    }
   }
 
   // Check In-App Browser (Zalo, Facebook Messenger, TikTok...) which blocks Microphone on mobile
@@ -654,6 +657,8 @@ function navigate(viewName) {
   document.getElementById('view-home').classList.add('hidden');
   document.getElementById('view-unit').classList.add('hidden');
   document.getElementById('view-teacher').classList.add('hidden');
+  const profileView = document.getElementById('view-profile');
+  if (profileView) profileView.classList.add('hidden');
 
   if (viewName === 'home') {
     document.getElementById('view-home').classList.remove('hidden');
@@ -664,6 +669,16 @@ function navigate(viewName) {
     renderUnitHeroBanner(currentUnitId);
     updateSkillProgressRings();
     renderStudentTeacherFeedback();
+  } else if (viewName === 'profile') {
+    if (!currentUser) {
+      openLoginModal(null);
+      return;
+    }
+    if (profileView) profileView.classList.remove('hidden');
+    renderStudentProfileView();
+    if (studentSession && studentSession.username && studentSession.password) {
+      fetchStudentFeedback(true);
+    }
   } else if (viewName === 'teacher') {
     document.getElementById('view-teacher').classList.remove('hidden');
     populateClassDropdowns();
@@ -799,42 +814,73 @@ function quickStartUnit(unitId) {
   }
 }
 
-function openLoginModal(unitId = null) {
-  pendingUnitAfterLogin = unitId;
-  populateClassDropdowns();
-  document.getElementById('login-modal').classList.remove('hidden');
-  if (getCloudUrl()) {
-    syncFromGoogleCloud(true);
-  }
-  setTimeout(() => {
-    const inp = document.getElementById('input-student-name');
-    if (inp) inp.focus();
-  }, 50);
+let studentSession = null;
+try {
+  studentSession = JSON.parse(localStorage.getItem('a1_student_session') || 'null');
+} catch (e) {
+  studentSession = null;
+}
+let studentSubmissionsDB = [];
+try {
+  studentSubmissionsDB = JSON.parse(localStorage.getItem('a1_student_feedback_cache') || '[]');
+} catch (e) {
+  studentSubmissionsDB = [];
 }
 
-function closeLoginModal() {
-  document.getElementById('login-modal').classList.add('hidden');
+function switchStudentAuthTab(tab) {
+  const loginTab = document.getElementById('student-auth-tab-login');
+  const regTab = document.getElementById('student-auth-tab-register');
+  const loginPanel = document.getElementById('student-auth-panel-login');
+  const regPanel = document.getElementById('student-auth-panel-register');
+  const errBox = document.getElementById('student-auth-error');
+  if (errBox) { errBox.innerText = ''; errBox.classList.add('hidden'); }
+
+  if (tab === 'register') {
+    if (loginTab) loginTab.className = "py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800 transition";
+    if (regTab) regTab.className = "py-2 rounded-xl text-xs font-extrabold bg-white text-indigo-700 shadow-sm transition";
+    if (loginPanel) loginPanel.classList.add('hidden');
+    if (regPanel) regPanel.classList.remove('hidden');
+    populateClassDropdowns();
+  } else {
+    if (loginTab) loginTab.className = "py-2 rounded-xl text-xs font-extrabold bg-white text-emerald-700 shadow-sm transition";
+    if (regTab) regTab.className = "py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-800 transition";
+    if (loginPanel) loginPanel.classList.remove('hidden');
+    if (regPanel) regPanel.classList.add('hidden');
+  }
 }
 
-function saveStudentAndProceed() {
-  const name = document.getElementById('input-student-name').value.trim();
-  const classSel = document.getElementById('input-student-class');
-  const className = classSel ? classSel.value : (classesDB[0] || "Chưa phân lớp");
-
-  if (!name) {
-    alert("Vui lòng nhập tên của bạn để đăng nhập nhé!");
-    return;
+function showStudentAuthError(msg) {
+  const errBox = document.getElementById('student-auth-error');
+  if (errBox) {
+    errBox.innerText = msg;
+    errBox.classList.remove('hidden');
+  } else {
+    alert(msg);
   }
+}
 
-  currentUser = { name, className };
-  localStorage.setItem('a1_current_user', JSON.stringify(currentUser));
+function finalizeStudentAuth(student, password, submissions) {
+  currentUser = {
+    username: student.username,
+    name: student.fullName,
+    className: student.className
+  };
+  studentSession = { username: student.username, password };
+  studentSubmissionsDB = Array.isArray(submissions) ? submissions : [];
+  try {
+    localStorage.setItem('a1_current_user', JSON.stringify(currentUser));
+    localStorage.setItem('a1_student_session', JSON.stringify(studentSession));
+    localStorage.setItem('a1_student_feedback_cache', JSON.stringify(studentSubmissionsDB));
+  } catch (e) {}
+
   loadUnitProgress();
   updateUserBadge();
   renderUnitsGrid();
   updateSkillProgressRings();
+  renderStudentTeacherFeedback();
+  renderStudentProfileView();
   closeLoginModal();
 
-  // Pre-activate microphone once upfront
   requestMicrophoneOnce();
 
   if (pendingUnitAfterLogin) {
@@ -848,11 +894,218 @@ function saveStudentAndProceed() {
   }
 }
 
+async function submitStudentLogin() {
+  const uInp = document.getElementById('login-student-username');
+  const pInp = document.getElementById('login-student-password');
+  const btn = document.getElementById('btn-student-login-submit');
+  const username = (uInp ? uInp.value : '').trim().toLowerCase().replace(/\s+/g, '');
+  const password = (pInp ? pInp.value : '').trim();
+
+  if (!username || !password) {
+    showStudentAuthError('Vui lòng nhập đầy đủ Tên đăng nhập và Mật khẩu.');
+    return;
+  }
+
+  const url = getCloudUrl();
+  if (!url) {
+    showStudentAuthError('Hệ thống chưa kết nối Google Sheet.');
+    return;
+  }
+
+  if (btn) { btn.disabled = true; btn.innerText = 'Đang đăng nhập...'; }
+  try {
+    const res = await syncToGoogleCloud({ action: 'studentLogin', username, password }, url);
+    if (!res.ok || !res.data || res.data.status !== 'success') {
+      const msg = (res.data && res.data.message) ? res.data.message : (res.error || 'Sai tên đăng nhập hoặc mật khẩu.');
+      showStudentAuthError(msg);
+      return;
+    }
+    finalizeStudentAuth(res.data.student, password, res.data.submissions);
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = 'Đăng nhập &amp; Vào học ngay <i class="fa-solid fa-arrow-right ml-1"></i>'; }
+  }
+}
+
+async function submitStudentRegister() {
+  const nameInp = document.getElementById('input-student-name');
+  const classSel = document.getElementById('input-student-class');
+  const uInp = document.getElementById('reg-student-username');
+  const pInp = document.getElementById('reg-student-password');
+  const btn = document.getElementById('btn-student-reg-submit');
+
+  const fullName = (nameInp ? nameInp.value : '').trim();
+  const className = classSel ? classSel.value : (classesDB[0] || "Chưa phân lớp");
+  const username = (uInp ? uInp.value : '').trim().toLowerCase().replace(/\s+/g, '');
+  const password = (pInp ? pInp.value : '').trim();
+
+  if (!fullName) { showStudentAuthError('Vui lòng nhập Họ và tên học viên.'); return; }
+  if (username.length < 3) { showStudentAuthError('Tên đăng nhập phải từ 3 ký tự trở lên (viết liền không dấu).'); return; }
+  if (password.length < 4) { showStudentAuthError('Mật khẩu phải từ 4 ký tự trở lên.'); return; }
+
+  const url = getCloudUrl();
+  if (!url) {
+    showStudentAuthError('Hệ thống chưa kết nối Google Sheet.');
+    return;
+  }
+
+  if (btn) { btn.disabled = true; btn.innerText = 'Đang tạo tài khoản...'; }
+  try {
+    const res = await syncToGoogleCloud({
+      action: 'studentRegister',
+      fullName,
+      className,
+      username,
+      password
+    }, url);
+    if (!res.ok || !res.data || res.data.status !== 'success') {
+      const msg = (res.data && res.data.message) ? res.data.message : (res.error || 'Không thể tạo tài khoản.');
+      showStudentAuthError(msg);
+      return;
+    }
+    finalizeStudentAuth(res.data.student, password, res.data.submissions);
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = 'Tạo tài khoản &amp; Vào học <i class="fa-solid fa-user-plus ml-1"></i>'; }
+  }
+}
+
+async function fetchStudentFeedback(silent = false) {
+  const url = getCloudUrl();
+  if (!url || !studentSession || !studentSession.username || !studentSession.password) {
+    if (!silent) alert('Vui lòng đăng nhập bằng tài khoản học viên để đồng bộ đánh giá!');
+    return;
+  }
+  try {
+    const res = await syncToGoogleCloud({
+      action: 'studentFeedback',
+      username: studentSession.username,
+      password: studentSession.password
+    }, url);
+    if (res.ok && res.data && res.data.status === 'success') {
+      studentSubmissionsDB = Array.isArray(res.data.submissions) ? res.data.submissions : [];
+      try {
+        localStorage.setItem('a1_student_feedback_cache', JSON.stringify(studentSubmissionsDB));
+      } catch (e) {}
+      if (res.data.student && currentUser) {
+        currentUser.name = res.data.student.fullName || currentUser.name;
+        currentUser.className = res.data.student.className || currentUser.className;
+        try { localStorage.setItem('a1_current_user', JSON.stringify(currentUser)); } catch (e) {}
+        updateUserBadge();
+      }
+      renderStudentTeacherFeedback();
+      renderStudentProfileView();
+      if (!silent) {
+        const gradedCount = studentSubmissionsDB.filter(s => s.teacherGrade !== null && s.teacherGrade !== undefined).length;
+        alert(`✅ Đã cập nhật đánh giá mới nhất!\n• Tổng bài đã nộp: ${studentSubmissionsDB.length}\n• Đã được giáo viên chấm: ${gradedCount}`);
+      }
+    } else if (!silent) {
+      alert('Không thể tải đánh giá: ' + ((res.data && res.data.message) || res.error || 'Lỗi không xác định'));
+    }
+  } catch (err) {
+    if (!silent) alert('Lỗi kết nối khi tải đánh giá.');
+  }
+}
+
+function renderStudentProfileView() {
+  if (!currentUser) return;
+  const nameEl = document.getElementById('profile-full-name');
+  const userEl = document.getElementById('profile-username-badge');
+  const classEl = document.getElementById('profile-class-name');
+  const totalEl = document.getElementById('profile-stat-total');
+  const gradedEl = document.getElementById('profile-stat-graded');
+  const starsEl = document.getElementById('profile-stat-stars');
+  const xpEl = document.getElementById('profile-stat-xp');
+  const listEl = document.getElementById('profile-feedback-list');
+
+  if (nameEl) nameEl.innerText = currentUser.name || 'Học viên';
+  if (userEl) userEl.innerText = currentUser.username ? `@${currentUser.username}` : 'Tài khoản cũ';
+  if (classEl) classEl.innerText = `Lớp học: ${currentUser.className || 'Chưa phân lớp'}`;
+
+  const gradedSubs = studentSubmissionsDB.filter(s => s.teacherGrade !== null && s.teacherGrade !== undefined);
+  const avgStars = gradedSubs.length > 0
+    ? (gradedSubs.reduce((sum, s) => sum + (Number(s.teacherGrade) || 0), 0) / gradedSubs.length).toFixed(1)
+    : '—';
+
+  if (totalEl) totalEl.innerText = studentSubmissionsDB.length;
+  if (gradedEl) gradedEl.innerText = gradedSubs.length;
+  if (starsEl) starsEl.innerText = gradedSubs.length > 0 ? `${avgStars} ⭐` : '—';
+  if (xpEl) xpEl.innerText = `${getGamificationState().xp} XP`;
+
+  if (!listEl) return;
+  if (studentSubmissionsDB.length === 0) {
+    listEl.innerHTML = `
+      <div class="text-center py-8 text-slate-400 text-sm">
+        <i class="fa-regular fa-folder-open text-3xl mb-2 block"></i>
+        Bạn chưa có bài nộp nào trên tài khoản này. Hãy hoàn thành một Unit để nhận nhận xét từ giáo viên nhé!
+      </div>
+    `;
+    return;
+  }
+
+  listEl.innerHTML = studentSubmissionsDB.map(sub => {
+    const isGraded = sub.teacherGrade !== null && sub.teacherGrade !== undefined;
+    const starsHtml = isGraded ? '⭐'.repeat(Number(sub.teacherGrade)) : '';
+    const feedbackText = sub.teacherFeedback || (isGraded ? 'Làm bài tốt! Tiếp tục phát huy nhé.' : '');
+    return `
+      <div class="p-4 rounded-2xl border ${isGraded ? 'border-amber-200 bg-amber-50/40' : 'border-slate-200 bg-slate-50/50'} space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-extrabold">${sub.unit}</span>
+            <span class="text-xs font-bold text-slate-700">Điểm Quiz: ${sub.totalQuizScore}/${sub.maxQuizScore}</span>
+            <span class="text-xs text-slate-500">• ${sub.audioCount || 0} file thu âm</span>
+          </div>
+          <span class="text-[11px] text-slate-400 font-mono">${sub.timestamp || ''}</span>
+        </div>
+        ${isGraded ? `
+          <div class="pt-2 border-t border-amber-200/70 space-y-1">
+            <div class="flex items-center gap-2 text-xs font-extrabold text-amber-800">
+              <i class="fa-solid fa-chalkboard-user text-amber-600"></i> Đánh giá giáo viên: <span>${starsHtml}</span>
+            </div>
+            <p class="text-xs sm:text-sm font-semibold text-slate-800 italic">"${feedbackText}"</p>
+          </div>
+        ` : `
+          <div class="pt-1 text-xs font-semibold text-slate-400 flex items-center gap-1.5">
+            <i class="fa-regular fa-clock"></i> Đang chờ giáo viên chấm &amp; nhận xét...
+          </div>
+        `}
+      </div>
+    `;
+  }).join('');
+}
+
+function openLoginModal(unitId = null) {
+  pendingUnitAfterLogin = unitId;
+  populateClassDropdowns();
+  switchStudentAuthTab('login');
+  document.getElementById('login-modal').classList.remove('hidden');
+  if (getCloudUrl()) {
+    syncFromGoogleCloud(true);
+  }
+  setTimeout(() => {
+    const inp = document.getElementById('login-student-username');
+    if (inp) inp.focus();
+  }, 50);
+}
+
+function closeLoginModal() {
+  document.getElementById('login-modal').classList.add('hidden');
+}
+
+function saveStudentAndProceed() {
+  submitStudentLogin();
+}
+
 function logoutStudent() {
-  if (confirm("Bạn có muốn đăng xuất để đổi sang học viên khác?")) {
+  if (confirm("Bạn có muốn đăng xuất tài khoản học viên này?")) {
     currentUser = null;
+    studentSession = null;
+    studentSubmissionsDB = [];
     localStorage.removeItem('a1_current_user');
-    document.getElementById('input-student-name').value = '';
+    localStorage.removeItem('a1_student_session');
+    localStorage.removeItem('a1_student_feedback_cache');
+    const uInp = document.getElementById('login-student-username');
+    const pInp = document.getElementById('login-student-password');
+    if (uInp) uInp.value = '';
+    if (pInp) pInp.value = '';
     updateUserBadge();
     navigate('home');
     openLoginModal(null);
@@ -2573,6 +2826,7 @@ async function submitEntireUnit() {
       id: "sub_" + Date.now(),
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
       studentName: currentUser.name,
+      studentUsername: currentUser.username || "",
       className: currentUser.className || (classesDB[0] || "Chưa phân lớp"),
       unit: `Unit ${currentUnitId}`,
       st2Score: st2Score,
@@ -3253,16 +3507,19 @@ function updateRatingStarButtons() {
   });
 }
 
-function saveTeacherFeedback() {
+async function saveTeacherFeedback() {
   if (!currentGradingSub) return;
   const comment = document.getElementById('fb-comment-text').value.trim();
   currentGradingSub.teacherGrade = currentGradingRating;
   currentGradingSub.teacherFeedback = comment;
 
-  localStorage.setItem('a1_submissions', JSON.stringify(submissionsDB));
+  try {
+    localStorage.setItem('a1_submissions', JSON.stringify(submissionsDB));
+  } catch (e) {}
+
   const cloudUrl = getCloudUrl();
   if (cloudUrl) {
-    syncToGoogleCloud({
+    const res = await syncToGoogleCloud({
       action: "saveFeedback",
       teacherUser: teacherSession ? teacherSession.username : "",
       teacherPass: teacherSession ? teacherSession.password : "",
@@ -3270,12 +3527,18 @@ function saveTeacherFeedback() {
       teacherGrade: currentGradingRating,
       teacherFeedback: comment
     }, cloudUrl);
+
+    if (!res.ok || (res.data && (res.data.status === 'unauthorized' || res.data.status === 'not_found' || res.data.status === 'error'))) {
+      const errMsg = (res.data && res.data.message) ? res.data.message : (res.error || (res.data && res.data.status === 'not_found' ? 'Không tìm thấy mã bài nộp trên Google Sheet.' : 'Lỗi không xác định'));
+      alert(`⚠️ Chưa lưu được đánh giá lên Google Sheet:\n${errMsg}`);
+      return;
+    }
   }
   renderSubmissionsTable();
   updateDashboardKPIs();
   renderStudentTeacherFeedback();
   closeFeedbackModal();
-  alert("Đã lưu đánh giá và nhận xét của giáo viên! Học viên sẽ thấy ngay phản hồi này khi mở trang web.");
+  alert("✅ Đã lưu đánh giá và nhận xét lên Google Sheet! Học viên sẽ thấy ngay trong mục Hồ sơ & Feedback.");
 }
 
 // Cloud Settings & CSV Export
@@ -3942,43 +4205,55 @@ function renderStudentTeacherFeedback() {
     return;
   }
 
-  const gradedSub = submissionsDB.find(
-    s => s.studentName.trim().toLowerCase() === currentUser.name.trim().toLowerCase() && s.teacherGrade !== null
-  );
+  const sourceList = (studentSubmissionsDB && studentSubmissionsDB.length > 0)
+    ? studentSubmissionsDB
+    : submissionsDB.filter(s => s.studentName.trim().toLowerCase() === currentUser.name.trim().toLowerCase());
 
-  if (!gradedSub) {
+  const gradedSubs = sourceList.filter(s => s.teacherGrade !== null && s.teacherGrade !== undefined);
+
+  if (gradedSubs.length === 0) {
     if (homeBox) homeBox.classList.add('hidden');
     if (unitBox) unitBox.classList.add('hidden');
     return;
   }
 
-  const starsHtml = '⭐'.repeat(gradedSub.teacherGrade);
-  const cardHtml = `
-    <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50 to-emerald-50 border-2 border-amber-300 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div class="space-y-1">
-        <div class="flex items-center gap-2 flex-wrap">
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400 text-slate-900">
-            <i class="fa-solid fa-chalkboard-user mr-1"></i> Phản hồi từ Giáo viên
-          </span>
-          <span class="text-xs font-extrabold text-emerald-700">${gradedSub.unit} • Điểm Quiz: ${gradedSub.totalQuizScore}/${gradedSub.maxQuizScore}</span>
-          <span class="text-xs font-bold">${starsHtml}</span>
+  const latestGraded = gradedSubs[0];
+  const unitGraded = gradedSubs.find(s => s.unit === `Unit ${currentUnitId}`) || latestGraded;
+
+  const buildCard = (sub) => {
+    const starsHtml = '⭐'.repeat(Number(sub.teacherGrade) || 0);
+    return `
+      <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50 to-emerald-50 border-2 border-amber-300 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400 text-slate-900">
+              <i class="fa-solid fa-chalkboard-user mr-1"></i> Phản hồi từ Giáo viên
+            </span>
+            <span class="text-xs font-extrabold text-emerald-700">${sub.unit} • Điểm Quiz: ${sub.totalQuizScore}/${sub.maxQuizScore}</span>
+            <span class="text-xs font-bold">${starsHtml}</span>
+          </div>
+          <p class="text-xs sm:text-sm font-semibold text-slate-800 italic">
+            "${sub.teacherFeedback || 'Làm bài rất tốt! Tiếp tục phát huy nhé.'}"
+          </p>
         </div>
-        <p class="text-xs sm:text-sm font-semibold text-slate-800 italic">
-          "${gradedSub.teacherFeedback || 'Làm bài rất tốt! Tiếp tục phát huy nhé.'}"
-        </p>
+        <div class="flex flex-col items-start sm:items-end gap-1.5 shrink-0">
+          <button onclick="navigate('profile')" class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 text-[11px] font-extrabold transition">
+            Xem tất cả Feedback (${gradedSubs.length}) →
+          </button>
+          <div class="text-[10px] text-slate-500 font-mono">
+            ${sub.timestamp || ''}
+          </div>
+        </div>
       </div>
-      <div class="text-[11px] text-slate-500 font-mono shrink-0">
-        Cập nhật: ${gradedSub.timestamp}
-      </div>
-    </div>
-  `;
+    `;
+  };
 
   if (homeBox) {
-    homeBox.innerHTML = cardHtml;
+    homeBox.innerHTML = buildCard(latestGraded);
     homeBox.classList.remove('hidden');
   }
   if (unitBox) {
-    unitBox.innerHTML = cardHtml;
+    unitBox.innerHTML = buildCard(unitGraded);
     unitBox.classList.remove('hidden');
   }
 }
