@@ -5136,10 +5136,129 @@ function startTestTimer() {
   }, 1000);
 }
 
+function renderGenericTestTasks(tasks, savedMap) {
+  const sm = savedMap || {};
+  return tasks.map(t => {
+    const val = sm[t.id] || '';
+    if (t.type === 'radio') {
+      return `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="text-xs sm:text-sm font-bold text-slate-800">${t.label}</div>
+          <div class="flex flex-wrap gap-2">
+            ${t.options.map(opt => `
+              <label class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold cursor-pointer flex items-center gap-1.5 hover:border-indigo-400">
+                <input type="radio" name="t-gen-${t.id}" value="${opt}" onchange="saveTestDraft()" ${val === opt ? 'checked' : ''}> ${opt}
+              </label>
+            `).join('')}
+          </div>
+        </div>`;
+    }
+    if (t.type === 'select') {
+      return `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="text-xs sm:text-sm font-bold text-slate-800">${t.label}</div>
+          <select id="t-gen-${t.id}" onchange="saveTestDraft()" class="sm:w-64 px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="">— Chọn đáp án —</option>
+            ${t.options.map(opt => `<option value="${opt}" ${val === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+          </select>
+        </div>`;
+    }
+    return `
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+        <label class="block text-xs sm:text-sm font-bold text-slate-800">${t.label}</label>
+        <input type="text" id="t-gen-${t.id}" oninput="saveTestDraft()" value="${val}" placeholder="${t.placeholder || 'Nhập đáp án...'}" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500 select-text">
+      </div>`;
+  }).join('');
+}
+
 function renderTestRunnerBody(cycle, draftAnswers) {
   const body = document.getElementById('test-runner-body');
   if (!body) return;
-  const da = draftAnswers || { listening: {}, matching: {}, choices: {}, notes: {}, tf: {}, writing: {} };
+  const da = draftAnswers || { listening: {}, matching: {}, choices: {}, notes: {}, tf: {}, writing: {}, tasks: {} };
+
+  if (Array.isArray(cycle.listening.tasks)) {
+    const tMap = da.tasks || {};
+    body.innerHTML = `
+      <!-- PART 1: LISTENING -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">${cycle.listening.title}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">${cycle.listening.instruction}</p>
+          </div>
+          <button id="btn-play-test-listening" onclick="playTestListeningAudio()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow flex items-center gap-2 transition">
+            <i class="fa-solid fa-headphones"></i> Nghe hội thoại (<span id="test-listen-plays">0</span>/${cycle.listening.maxPlays})
+          </button>
+        </div>
+        ${cycle.listening.wordBank ? `<div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs"><span class="font-extrabold text-blue-900 mr-2">Word Bank:</span>${cycle.listening.wordBank.map(w => `<span class="inline-block px-2.5 py-0.5 mr-1.5 mb-1 rounded-lg bg-white border border-blue-200 font-bold text-slate-700">${w}</span>`).join('')}</div>` : ''}
+        <div class="space-y-2.5">${renderGenericTestTasks(cycle.listening.tasks, tMap)}</div>
+      </div>
+
+      <!-- PART 2: VOCAB & GRAMMAR -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="border-b border-slate-100 pb-3">
+          <h3 class="text-base font-extrabold text-slate-900">${cycle.vocabGrammar.title}</h3>
+        </div>
+        ${cycle.vocabGrammar.wordBank ? `<div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs"><span class="font-extrabold text-indigo-900 mr-2">Word Bank:</span>${cycle.vocabGrammar.wordBank.map(w => `<span class="inline-block px-2.5 py-0.5 mr-1.5 mb-1 rounded-lg bg-white border border-indigo-200 font-bold text-slate-700">${w}</span>`).join('')}</div>` : ''}
+        <div class="space-y-2.5">${renderGenericTestTasks(cycle.vocabGrammar.tasks, tMap)}</div>
+      </div>
+
+      <!-- PART 3: READING -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="border-b border-slate-100 pb-3">
+          <h3 class="text-base font-extrabold text-slate-900">${cycle.reading.title}</h3>
+        </div>
+        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-slate-800 leading-relaxed font-medium">${cycle.reading.passage}</div>
+        <div class="space-y-2.5">${renderGenericTestTasks(cycle.reading.tasks, tMap)}</div>
+      </div>
+
+      <!-- PART 4: WRITING -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="border-b border-slate-100 pb-3">
+          <h3 class="text-base font-extrabold text-slate-900">${cycle.writing.title}</h3>
+          <p class="text-xs text-slate-500 mt-0.5">${cycle.writing.instruction}</p>
+        </div>
+        <div class="space-y-3">
+          ${cycle.writing.prompts.map((p, i) => `
+            <div class="space-y-1">
+              <label class="block text-xs sm:text-sm font-extrabold text-slate-800">${i + 1}. ${p.q}</label>
+              <textarea id="t-write-${p.id}" oninput="saveTestDraft()" rows="2" placeholder="${p.placeholder}" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 select-text">${(da.writing && da.writing[p.id]) || ''}</textarea>
+            </div>`).join('')}
+        </div>
+      </div>
+
+      <!-- PART 5: SPEAKING -->
+      <div class="bg-white rounded-2xl border-2 border-amber-300 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center gap-4 border-b border-slate-100 pb-4">
+          <div class="w-14 h-14 rounded-full overflow-hidden ring-2 ring-amber-400 shrink-0 bg-[#fdf3d7]">
+            <img src="mr_henry_christmas.jpg" alt="Mr Henry" class="w-full h-full object-cover object-top">
+          </div>
+          <div>
+            <h3 class="text-base font-extrabold text-slate-900">${cycle.speaking.title}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">${cycle.speaking.instruction}</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          ${cycle.speaking.questions.map(q => `
+            <div class="p-3.5 rounded-xl bg-amber-50/40 border border-amber-200 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="px-2 py-0.5 rounded bg-white border border-amber-200 text-[10px] font-extrabold text-amber-800">${q.topic}</span>
+                  <div class="text-xs sm:text-sm font-extrabold text-slate-900 mt-1">${q.id}. ${q.q}</div>
+                </div>
+                <button onclick="speakTestQuestion(${q.id})" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shrink-0"><i class="fa-solid fa-volume-high mr-1"></i> Nghe</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-test-rec-${q.id}" onclick="toggleTestSpeakingRec(${q.id})" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 transition"><i class="fa-solid fa-microphone"></i> Ghi âm trả lời</button>
+                <span id="test-rec-status-${q.id}" class="text-[11px] font-semibold text-slate-500">Chưa ghi âm</span>
+              </div>
+              <audio id="test-rec-play-${q.id}" controls class="hidden w-full h-8"></audio>
+            </div>`).join('')}
+        </div>
+      </div>
+    `;
+    return;
+  }
 
   body.innerHTML = `
     <!-- PART 1: LISTENING -->
@@ -5307,11 +5426,19 @@ function playTestListeningAudio() {
   const cntEl = document.getElementById('test-listen-plays');
   if (cntEl) cntEl.innerText = testListeningPlays;
   window.speechSynthesis.cancel();
-  const fullText = activeCycleTest.listening.scriptLines.map(l => l.text).join(' ');
-  const u = new SpeechSynthesisUtterance(fullText);
-  u.lang = 'en-US';
-  u.rate = 0.82;
-  window.speechSynthesis.speak(u);
+  const lines = activeCycleTest.listening.scriptLines || [];
+  let idx = 0;
+  const speakNext = () => {
+    if (idx >= lines.length) return;
+    const line = lines[idx++];
+    const u = new SpeechSynthesisUtterance(line.text);
+    u.lang = 'en-US';
+    u.rate = 0.85;
+    u.pitch = (line.speaker === 'B') ? 0.92 : 1.08;
+    u.onend = () => setTimeout(speakNext, 280);
+    window.speechSynthesis.speak(u);
+  };
+  speakNext();
 }
 
 function speakTestQuestion(qId) {
@@ -5387,8 +5514,25 @@ async function toggleTestSpeakingRec(qId) {
 }
 
 function collectTestAnswers() {
-  const out = { listening: {}, matching: {}, choices: {}, notes: {}, tf: {}, writing: {} };
+  const out = { listening: {}, matching: {}, choices: {}, notes: {}, tf: {}, writing: {}, tasks: {} };
   if (!activeCycleTest) return out;
+  if (Array.isArray(activeCycleTest.listening.tasks)) {
+    const allTasks = [
+      ...(activeCycleTest.listening.tasks || []),
+      ...(activeCycleTest.vocabGrammar.tasks || []),
+      ...(activeCycleTest.reading.tasks || [])
+    ];
+    allTasks.forEach(t => {
+      if (t.type === 'radio') {
+        const sel = document.querySelector(`input[name="t-gen-${t.id}"]:checked`);
+        out.tasks[t.id] = sel ? sel.value : '';
+      } else {
+        out.tasks[t.id] = (document.getElementById(`t-gen-${t.id}`)?.value || '').trim();
+      }
+    });
+    activeCycleTest.writing.prompts.forEach(p => { out.writing[p.id] = (document.getElementById(`t-write-${p.id}`)?.value || '').trim(); });
+    return out;
+  }
   activeCycleTest.listening.items.forEach(i => { out.listening[i.id] = document.getElementById(`t-listen-${i.id}`)?.value || ''; });
   activeCycleTest.vocabGrammar.matching.forEach(m => { out.matching[m.id] = document.getElementById(`t-match-${m.id}`)?.value || ''; });
   activeCycleTest.vocabGrammar.choices.forEach(c => {
@@ -5404,7 +5548,26 @@ function collectTestAnswers() {
   return out;
 }
 
+function scoreGenericTaskList(tasks, savedMap) {
+  let total = 0;
+  const sm = savedMap || {};
+  (tasks || []).forEach(t => {
+    const given = String(sm[t.id] || '').trim().toLowerCase();
+    if (!given) return;
+    const expected = Array.isArray(t.ans) ? t.ans.map(a => String(a).trim().toLowerCase()) : [String(t.ans).trim().toLowerCase()];
+    if (expected.includes(given)) total += (Number(t.points) || 2);
+  });
+  return total;
+}
+
 function autoGradeCycleTest(cycle, answers) {
+  if (Array.isArray(cycle.listening.tasks)) {
+    return {
+      lScore: scoreGenericTaskList(cycle.listening.tasks, answers.tasks),
+      vgScore: scoreGenericTaskList(cycle.vocabGrammar.tasks, answers.tasks),
+      rScore: scoreGenericTaskList(cycle.reading.tasks, answers.tasks)
+    };
+  }
   let lScore = 0, vgScore = 0, rScore = 0;
   cycle.listening.items.forEach(i => {
     if ((answers.listening[i.id] || '').trim().toLowerCase() === i.ans.toLowerCase()) lScore += 4;
@@ -5591,7 +5754,7 @@ function openTestGradingModal(testId) {
   const t = teacherTestsDB.find(x => x.id === testId);
   if (!t) return;
   currentGradingTest = t;
-  const cycle = (window.A1_CYCLES_DATA || [])[0];
+  const cycle = (window.A1_CYCLES_DATA || []).find(c => (t.cycleTitle || '').toLowerCase().includes(`cycle ${c.id}`)) || (window.A1_CYCLES_DATA || [])[0];
   document.getElementById('tgm-title').innerText = `Chấm bài: ${t.studentName} — ${t.cycleTitle}`;
   document.getElementById('tgm-subtitle').innerText = `Lớp: ${t.className} • Điểm tự chấm: L ${t.listeningScore}/20 | V&G ${t.vocabGrammarScore}/20 | R ${t.readingScore}/20 • Rời tab: ${t.tabViolations} lần`;
   document.getElementById('tgm-writing-score').value = t.writingScore !== null ? t.writingScore : 0;
