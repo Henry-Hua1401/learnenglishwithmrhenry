@@ -153,6 +153,12 @@
           <i class="fa-regular fa-snowflake"></i>
         </button>
 
+        <!-- Progress Tests Button -->
+        <button onclick="navigate('tests')" id="nav-tests-btn" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition shrink-0" title="Ôn tập & Kiểm tra lộ trình 30 phút">
+          <i class="fa-solid fa-clipboard-check text-amber-600"></i>
+          <span>Test lộ trình</span>
+        </button>
+
         <!-- Gamification XP & Streak Pill -->
         <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-800 shadow-sm">
           <span class="flex items-center gap-1 text-amber-600"><i class="fa-solid fa-bolt"></i> <span id="nav-xp">0</span> XP</span>
@@ -235,6 +241,9 @@
               </button>
               <button onclick="quickStartUnit(4)" class="btn-3d px-5 py-3 bg-white/15 hover:bg-white/25 text-white border border-amber-200/40 rounded-2xl font-extrabold text-sm transition flex items-center gap-2">
                 <i class="fa-solid fa-gift text-amber-300"></i> Mở nhanh Unit 4 (Personality)
+              </button>
+              <button onclick="navigate('tests')" class="btn-3d px-5 py-3 bg-red-600/90 hover:bg-red-600 text-white border border-amber-300/60 border-b-4 border-red-900 rounded-2xl font-extrabold text-sm shadow-lg transition flex items-center gap-2">
+                <i class="fa-solid fa-clipboard-check text-amber-300"></i> Review &amp; Test Lộ trình
               </button>
             </div>
           </div>
@@ -434,6 +443,95 @@
           <!-- Populated dynamically -->
         </div>
       </div>
+
+      <!-- Student Progress Test Results -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-award text-red-600"></i> Kết quả Test Lộ trình (30 phút)
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">Điểm tổng và nhận xét chi tiết từng kỹ năng sẽ hiển thị sau khi giáo viên duyệt.</p>
+          </div>
+          <button onclick="navigate('tests')" class="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-extrabold transition">
+            Vào Test lộ trình →
+          </button>
+        </div>
+        <div id="profile-tests-list" class="space-y-3">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 2C: PROGRESS TESTS ROADMAP & REVIEW -->
+    <div id="view-tests" class="hidden space-y-6">
+      <div class="bg-gradient-to-r from-green-950 via-green-800 to-red-900 rounded-3xl p-6 text-white shadow-xl border-b-4 border-amber-500 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold bg-amber-400 text-slate-950 mb-2">
+            <i class="fa-solid fa-route"></i> Lộ trình Review &amp; Progress Test (30 phút)
+          </span>
+          <h2 class="text-xl sm:text-2xl font-extrabold">Ôn tập &amp; Kiểm tra định kỳ theo từng Cycle</h2>
+          <p class="text-xs sm:text-sm text-amber-50/90 mt-1">Hoàn thành mục <strong>Review</strong> của từng Cycle để mở khóa bài <strong>Test 30 phút</strong> (đủ Listening, Vocab &amp; Grammar, Reading, Writing và Speaking hỏi bởi Mr. Henry).</p>
+        </div>
+        <button onclick="navigate('home')" class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0 self-start md:self-center">
+          <i class="fa-solid fa-arrow-left mr-1"></i> Quay lại 27 Units
+        </button>
+      </div>
+
+      <div id="cycles-roadmap-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Review Modal / Panel inside view-tests -->
+      <div id="cycle-review-panel" class="hidden bg-white rounded-3xl border-2 border-emerald-200 shadow-lg p-6 space-y-5">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+
+    <!-- VIEW 2D: 30-MINUTE PROGRESS TEST RUNNER (ANTI-CHEAT) -->
+    <div id="view-test-runner" class="hidden space-y-6 select-none">
+      <!-- Sticky Exam Bar -->
+      <div class="sticky top-16 z-40 bg-slate-900 text-white rounded-2xl p-3.5 sm:px-5 shadow-xl border border-amber-400/50 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-extrabold uppercase tracking-wider">ĐANG THI</span>
+          <div>
+            <div id="test-runner-title" class="text-sm sm:text-base font-extrabold leading-tight">Cycle 1 Check-up</div>
+            <div id="test-runner-draft-status" class="text-[11px] text-emerald-300 font-semibold">Đã tự động lưu nháp</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 sm:gap-3">
+          <div id="test-violation-badge" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-600 text-xs font-bold text-amber-300">
+            <i class="fa-solid fa-shield-halved mr-1"></i> Rời trang: <span id="test-violation-count">0</span>/3
+          </div>
+          <div id="test-timer-box" class="px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-mono text-sm sm:text-base font-black shadow">
+            <i class="fa-regular fa-clock mr-1"></i> <span id="test-timer-display">30:00</span>
+          </div>
+          <button onclick="requestTestFullscreen()" class="hidden sm:flex items-center px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold transition" title="Mở toàn màn hình">
+            <i class="fa-solid fa-expand"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Warning toast when student switches tab -->
+      <div id="test-cheat-warning" class="hidden bg-rose-600 text-white p-4 rounded-2xl shadow-lg font-bold text-xs sm:text-sm flex items-center gap-3">
+        <i class="fa-solid fa-triangle-exclamation text-2xl text-amber-300 shrink-0"></i>
+        <span id="test-cheat-warning-text">Cảnh báo: Bạn vừa rời khỏi màn hình thi!</span>
+      </div>
+
+      <!-- Test Sections Container -->
+      <div id="test-runner-body" class="space-y-6">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Submit Test Footer -->
+      <div class="bg-white rounded-2xl border-2 border-emerald-200 p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-md">
+        <div class="text-xs text-slate-600">
+          <i class="fa-solid fa-cloud-arrow-up text-emerald-600 mr-1"></i> Bài thi và toàn bộ file thu âm sẽ lưu vào <strong>Folder Google Drive riêng của bạn</strong> để Mr. Henry chấm &amp; duyệt.
+        </div>
+        <button id="btn-submit-cycle-test" onclick="submitCycleTest(false)" class="btn-3d w-full sm:w-auto px-8 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 border-b-4 border-emerald-800 text-white rounded-2xl font-extrabold text-sm shadow-lg transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-paper-plane"></i> Nộp bài Test 30 phút
+        </button>
+      </div>
     </div>
 
     <!-- VIEW 3: UNIT LESSON & INTERACTIVE PRACTICE (UNIT 4) -->
@@ -503,7 +601,7 @@
         <div class="border-b border-slate-100 pb-4">
           <span class="text-xs font-bold text-blue-600 uppercase tracking-wider">Trạm 1: Kích hoạt âm thanh (Oral Recall)</span>
           <h3 class="text-lg font-bold text-slate-900 mt-1">Đọc to từ vựng thành tiếng & Kiểm tra phát âm</h3>
-          <p class="text-xs text-slate-500 mt-0.5">Bấm vào biểu tượng loa để nghe phát âm chuẩn, sau đó bấm mic để đọc to từ vựng để AI kiểm tra.</p>
+          <p class="text-xs text-slate-500 mt-0.5">Bấm biểu tượng loa để nghe mẫu, sau đó bấm micro để đọc to. Trên iPhone/Android, nếu trình duyệt không hỗ trợ chấm AI trực tiếp, hệ thống sẽ tự chuyển sang chế độ <strong>thu âm &amp; nghe lại</strong>.</p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="vocab-cards-container">
@@ -697,6 +795,9 @@
         <button onclick="switchTeacherTab('editor')" id="teacher-tab-editor" class="px-4 py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100 flex items-center gap-2 transition">
           <i class="fa-solid fa-pen-to-square"></i> Biên tập Bài học (Course Editor)
         </button>
+        <button onclick="switchTeacherTab('tests')" id="teacher-tab-tests" class="px-4 py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100 flex items-center gap-2 transition">
+          <i class="fa-solid fa-clipboard-check"></i> Chấm Test Lộ trình
+        </button>
       </div>
 
       <!-- PANEL 1: CLASS & STUDENT ANALYTICS -->
@@ -811,6 +912,41 @@
         </div>
       </div>
       </div> <!-- END teacher-panel-dashboard -->
+
+      <!-- PANEL 3: PROGRESS TESTS GRADING -->
+      <div id="teacher-panel-tests" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-clipboard-check text-red-600"></i> Danh sách bài Test Lộ trình (30 phút)
+              </h3>
+              <p class="text-xs text-slate-500 mt-0.5">Mở từng bài để xem Folder Google Drive riêng, nghe ghi âm Speaking, tick mẫu câu Feedback và bấm Duyệt &amp; Gửi.</p>
+            </div>
+            <button onclick="loadTeacherTests(false)" class="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-rotate"></i> Tải lại bài Test
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200 bg-slate-50">
+                  <th class="p-3">Học viên &amp; Lớp</th>
+                  <th class="p-3">Bài Test</th>
+                  <th class="p-3">Thời gian / Vi phạm</th>
+                  <th class="p-3">Điểm tự chấm (L/V&amp;G/R)</th>
+                  <th class="p-3">Folder Drive</th>
+                  <th class="p-3">Trạng thái</th>
+                  <th class="p-3 text-right">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="teacher-tests-tbody" class="text-xs divide-y divide-slate-100">
+                <tr><td colspan="7" class="p-6 text-center text-slate-400">Bấm "Tải lại bài Test" để xem danh sách.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
 
       <!-- PANEL 2: COURSE CONTENT EDITOR -->
       <div id="teacher-panel-editor" class="hidden space-y-6">
@@ -1038,7 +1174,61 @@
     })();
   </script>
 
+  <!-- MODAL: TEACHER GRADE & APPROVE PROGRESS TEST -->
+  <div id="test-grading-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-4xl w-full p-5 sm:p-6 shadow-2xl space-y-5 my-auto max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 id="tgm-title" class="text-base sm:text-lg font-extrabold text-slate-900">Chấm bài Test Lộ trình</h3>
+          <p id="tgm-subtitle" class="text-xs text-slate-500 mt-0.5">—</p>
+        </div>
+        <button onclick="closeTestGradingModal()" class="text-slate-400 hover:text-slate-700 text-xl"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div id="tgm-details" class="space-y-4 text-xs"></div>
+
+      <!-- Rubric Scores -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1">Điểm Writing (/10)</label>
+          <input type="number" id="tgm-writing-score" min="0" max="10" step="0.5" value="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1">Điểm Speaking (/30)</label>
+          <input type="number" id="tgm-speaking-score" min="0" max="30" step="0.5" value="0" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+      </div>
+
+      <!-- Quick Feedback Checkboxes by Skill -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Mẫu câu Feedback tick nhanh theo từng kỹ năng</label>
+          <button onclick="generateDraftTestFeedback()" class="px-3 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-bold">
+            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Tạo nhận xét sơ bộ
+          </button>
+        </div>
+        <div id="tgm-quick-templates" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs"></div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-extrabold text-slate-700 mb-1">Form Feedback chung (sẽ gửi cho học viên sau khi bấm Duyệt)</label>
+        <textarea id="tgm-feedback-text" rows="5" class="w-full p-3 border border-slate-300 rounded-xl text-xs sm:text-sm outline-none focus:ring-2 focus:ring-emerald-500" placeholder="Nhận xét tổng hợp từng kỹ năng..."></textarea>
+      </div>
+
+      <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
+        <button onclick="closeTestGradingModal()" class="px-4 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700">Đóng</button>
+        <button onclick="saveTestFeedback('Draft')" class="px-4 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-xl text-xs font-extrabold">
+          <i class="fa-regular fa-floppy-disk mr-1"></i> Lưu nháp (Chưa gửi)
+        </button>
+        <button onclick="saveTestFeedback('Approved')" class="btn-3d px-5 py-2 bg-emerald-600 hover:bg-emerald-700 border-b-2 border-emerald-800 text-white rounded-xl text-xs font-extrabold">
+          <i class="fa-solid fa-check-double mr-1"></i> Duyệt &amp; Gửi cho học viên
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script src="a1_units_data.js?v=20261225xmas"></script>
-  <script src="app.js?v=20261225xmas"></script>
+  <script src="a1_tests_data.js?v=20261228test"></script>
+  <script src="app.js?v=20261228test"></script>
 </body>
 </html>

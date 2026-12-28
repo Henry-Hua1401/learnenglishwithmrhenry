@@ -587,22 +587,27 @@ function updateMicStatusUI(state) {
   if (!btn || !text || !icon) return;
 
   if (state === 'granted') {
-    btn.className = "flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 transition";
+    btn.className = "flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 transition cursor-pointer";
     icon.className = "fa-solid fa-circle-check text-emerald-600";
     text.innerText = "Micro: Đã sẵn sàng";
-    btn.title = "Microphone đã được cấp quyền vĩnh viễn. Không bao giờ hỏi lại!";
+    btn.title = "Microphone đã được cấp quyền. Nhấn để kiểm tra lại nếu cần.";
+    btn.onclick = () => requestMicrophoneOnce();
   } else if (state === 'prompt') {
     btn.className = "flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-300 hover:bg-amber-100 transition cursor-pointer animate-pulse";
     icon.className = "fa-solid fa-microphone text-amber-600";
     text.innerText = "Kích hoạt Micro (1 lần)";
     btn.title = "Nhấp để cho phép micro 1 lần duy nhất cho toàn bộ các bài học";
+    btn.onclick = () => requestMicrophoneOnce();
   } else if (state === 'denied') {
-    btn.className = "flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-300 transition";
+    btn.className = "flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-300 transition cursor-pointer";
     icon.className = "fa-solid fa-microphone-slash text-rose-600";
     text.innerText = "Micro: Bị chặn (Bấm sửa)";
-    btn.title = "Trình duyệt đang chặn Micro. Nhấp vào biểu tượng Cài đặt trang web cạnh thanh địa chỉ để Bật lại!";
+    btn.title = "Trình duyệt đang chặn Micro. Nhấp để xem hướng dẫn mở lại trên máy tính / iPhone / Android!";
     btn.onclick = () => {
-      alert("Micro đang bị chặn trên trình duyệt của bạn.\n\nCách mở lại trong 3 giây:\n1. Bấm vào biểu tượng 'Cài đặt trang web' (hình 2 nút trượt hoặc ổ khoá) ở bên trái thanh link địa chỉ web.\n2. Ở mục Micrô: Đổi từ 'Chặn' thành 'Cho phép'.\n3. Tải lại trang (F5) là xong!");
+      const msg = isInAppBrowser()
+        ? "Bạn đang mở trong Zalo/Facebook nên Micro bị chặn.\n\nCách mở:\n1. Bấm dấu (⋯) ở góc trên phải.\n2. Chọn 'Mở bằng Safari' (iPhone) hoặc 'Mở bằng trình duyệt / Chrome' (Android)."
+        : "Micro đang bị chặn trên trình duyệt của bạn.\n\nCách mở lại:\n• Máy tính: Bấm biểu tượng cài đặt / ổ khoá cạnh thanh địa chỉ → Micrô → Cho phép → Tải lại trang.\n• iPhone (Safari): Cài đặt → Safari → Micrô → Cho phép (hoặc bấm biểu tượng 'aA' / ổ khoá cạnh thanh địa chỉ → Cài đặt trang web → Micrô → Cho phép).\n• Android (Chrome): Bấm biểu tượng ổ khoá cạnh thanh địa chỉ → Quyền → Micrô → Cho phép.";
+      alert(msg);
     };
   }
 }
@@ -627,7 +632,13 @@ async function requestMicrophoneOnce() {
     const stream = await getAudioStream();
     if (stream) {
       updateMicStatusUI('granted');
-      getSpeechRecognizer();
+      // Giải phóng ngay luồng kiểm tra để không khoá phần cứng micro trên iOS/Android khi dùng AI nhận diện giọng nói
+      const isRecordingNow =
+        (activeMediaRecorder && activeMediaRecorder.state === 'recording') ||
+        (st1FallbackRecorder && st1FallbackRecorder.state === 'recording');
+      if (!isRecordingNow) {
+        releasePersistentAudioStream();
+      }
     }
   } catch (err) {
     console.warn("User dismissed mic prompt", err);
@@ -659,6 +670,10 @@ function navigate(viewName) {
   document.getElementById('view-teacher').classList.add('hidden');
   const profileView = document.getElementById('view-profile');
   if (profileView) profileView.classList.add('hidden');
+  const testsView = document.getElementById('view-tests');
+  if (testsView) testsView.classList.add('hidden');
+  const testRunnerView = document.getElementById('view-test-runner');
+  if (testRunnerView) testRunnerView.classList.add('hidden');
 
   if (viewName === 'home') {
     document.getElementById('view-home').classList.remove('hidden');
@@ -678,7 +693,20 @@ function navigate(viewName) {
     renderStudentProfileView();
     if (studentSession && studentSession.username && studentSession.password) {
       fetchStudentFeedback(true);
+      fetchStudentTests(true);
     }
+  } else if (viewName === 'tests') {
+    if (!currentUser) {
+      openLoginModal(null);
+      return;
+    }
+    if (testsView) testsView.classList.remove('hidden');
+    renderCyclesRoadmap();
+    if (studentSession && studentSession.username && studentSession.password) {
+      fetchStudentTests(true);
+    }
+  } else if (viewName === 'test-runner') {
+    if (testRunnerView) testRunnerView.classList.remove('hidden');
   } else if (viewName === 'teacher') {
     document.getElementById('view-teacher').classList.remove('hidden');
     populateClassDropdowns();
@@ -808,7 +836,6 @@ function quickStartUnit(unitId) {
     openLoginModal(unitId);
   } else {
     loadAndRenderUnit(unitId);
-    requestMicrophoneOnce();
     navigate('unit');
     switchStation(1);
   }
@@ -880,8 +907,6 @@ function finalizeStudentAuth(student, password, submissions) {
   renderStudentTeacherFeedback();
   renderStudentProfileView();
   closeLoginModal();
-
-  requestMicrophoneOnce();
 
   if (pendingUnitAfterLogin) {
     const targetId = pendingUnitAfterLogin;
@@ -2381,22 +2406,42 @@ async function getAudioStream() {
     updateMicStatusUI('granted');
     return persistentAudioStream;
   } catch (err) {
-    updateMicStatusUI('denied');
-    const extra = isInAppBrowser()
-      ? "\n\n💡 Bạn đang mở trong Zalo/Facebook nên Micro bị chặn. Hãy bấm dấu (⋯) ở góc trên phải → chọn 'Mở bằng Safari' (iPhone) hoặc 'Mở bằng trình duyệt' (Android)!"
-      : "\n\n💡 Hãy kiểm tra Cài đặt trình duyệt / Cài đặt điện thoại để cho phép quyền Micro cho trang web.";
-    alert("Không thể truy cập Microphone (" + err.message + ")." + extra);
+    const errName = (err && err.name) || '';
+    const errMsg = (err && err.message) || errName || 'Unknown error';
+    const isPermDenied = errName === 'NotAllowedError' || errName === 'PermissionDeniedError';
+    const isNotFound = errName === 'NotFoundError' || errName === 'DevicesNotFoundError';
+    const isBusy = errName === 'NotReadableError' || errName === 'TrackStartError';
+
+    if (isPermDenied) {
+      updateMicStatusUI('denied');
+    }
+
+    let detail = "";
+    if (isInAppBrowser()) {
+      detail = "\n\n💡 Bạn đang mở trong Zalo/Facebook nên Micro bị chặn. Hãy bấm dấu (⋯) ở góc trên phải → chọn 'Mở bằng Safari' (iPhone) hoặc 'Mở bằng trình duyệt' (Android)!";
+    } else if (isNotFound) {
+      detail = "\n\n💡 Không tìm thấy Micro trên thiết bị. Hãy kiểm tra lại tai nghe/micro đã kết nối chưa.";
+    } else if (isBusy) {
+      detail = "\n\n💡 Micro đang được ứng dụng khác sử dụng (Zoom, Google Meet, Zalo, cuộc gọi...). Hãy đóng ứng dụng đó rồi thử lại.";
+    } else {
+      detail = "\n\n💡 Hãy kiểm tra Cài đặt trình duyệt / Cài đặt điện thoại để cho phép quyền Micro cho trang web.";
+    }
+    alert("Không thể truy cập Microphone (" + errMsg + ")." + detail);
     return null;
   }
 }
 
 function releasePersistentAudioStream() {
+  let released = false;
   if (persistentAudioStream) {
     try {
-      persistentAudioStream.getTracks().forEach(t => t.stop());
+      const tracks = persistentAudioStream.getTracks();
+      released = tracks.some(t => t.readyState === 'live');
+      tracks.forEach(t => t.stop());
     } catch (e) {}
     persistentAudioStream = null;
   }
+  return released;
 }
 
 // Single Persistent Speech Recognizer Instance for Station 1
@@ -2407,6 +2452,8 @@ let st1FallbackRecorder = null;
 let st1FallbackChunks = [];
 let st1FallbackIndex = null;
 let st1FallbackAutoStopTimer = null;
+let st1RequestSeq = 0;
+let st1AudioObjectUrls = {};
 
 function getSpeechRecognizer() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -2573,6 +2620,31 @@ function speakWord(word) {
   }
 }
 
+function isIOSDevice() {
+  const ua = navigator.userAgent || '';
+  return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+function normalizePronunciationText(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/[-–—]/g, ' ')
+    .replace(/[.,!?;:'"“”‘’()[\]{}/\\]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isPronunciationMatch(transcript, targetWord) {
+  const normTranscript = normalizePronunciationText(transcript);
+  const normTarget = normalizePronunciationText(targetWord);
+  if (!normTranscript || !normTarget) return false;
+  if (normTranscript === normTarget) return true;
+  const escaped = normTarget.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const wordBoundaryRegex = new RegExp(`(?:^|\\s)${escaped}(?:\\s|$)`);
+  if (wordBoundaryRegex.test(normTranscript)) return true;
+  return normTranscript.replace(/\s+/g, '') === normTarget.replace(/\s+/g, '');
+}
+
 function resetSt1MicButton(index) {
   const btn = document.getElementById(`mic-btn-${index}`);
   if (btn) {
@@ -2583,15 +2655,50 @@ function resetSt1MicButton(index) {
   }
 }
 
-async function toggleStation1FallbackRecord(index) {
+function cancelStation1TTS() {
+  try {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+  } catch (e) {}
+}
+
+function stopActiveSt1RecognitionSilently() {
+  if (activeSt1Recognition) {
+    const prevRec = activeSt1Recognition;
+    const prevIdx = activeSt1BtnIndex;
+    activeSt1Recognition = null;
+    activeSt1BtnIndex = null;
+    prevRec._intentionallyAborted = true;
+    try { prevRec.abort(); } catch (e) {}
+    if (prevIdx !== null) resetSt1MicButton(prevIdx);
+  }
+}
+
+function stopOtherActiveRecordersForSt1() {
+  if (activeMediaRecorder && activeMediaRecorder.state === 'recording') {
+    try { activeMediaRecorder.stop(); } catch (e) {}
+    if (typeof reflexTimers !== 'undefined') Object.keys(reflexTimers).forEach(k => clearInterval(reflexTimers[k]));
+    if (typeof scenarioTimers !== 'undefined') Object.keys(scenarioTimers).forEach(k => clearInterval(scenarioTimers[k]));
+    currentRecordingType = null;
+  }
+}
+
+async function toggleStation1FallbackRecord(index, opts = {}) {
   const status = document.getElementById(`oral-status-${index}`);
   const btn = document.getElementById(`mic-btn-${index}`);
   const audioEl = document.getElementById(`st1-audio-play-${index}`);
+  const noticePrefix = opts && opts.notice ? `${opts.notice} — ` : '';
+
+  // Cancel any AI SpeechRecognition or TTS before fallback recording
+  cancelStation1TTS();
+  stopActiveSt1RecognitionSilently();
+  stopOtherActiveRecordersForSt1();
 
   // If currently recording this same word, stop it
   if (st1FallbackRecorder && st1FallbackRecorder.state === 'recording' && st1FallbackIndex === index) {
     clearTimeout(st1FallbackAutoStopTimer);
-    st1FallbackRecorder.stop();
+    try { st1FallbackRecorder.stop(); } catch (e) {}
     return;
   }
 
@@ -2612,11 +2719,17 @@ async function toggleStation1FallbackRecord(index) {
     return;
   }
 
-  st1FallbackChunks = [];
-  st1FallbackIndex = index;
+  const localIndex = index;
+  const localChunks = [];
+  let localRecorder = null;
+  st1FallbackChunks = localChunks;
+  st1FallbackIndex = localIndex;
+
   try {
-    st1FallbackRecorder = createCompatibleMediaRecorder(stream);
+    localRecorder = createCompatibleMediaRecorder(stream);
+    st1FallbackRecorder = localRecorder;
   } catch (e) {
+    st1FallbackIndex = null;
     if (status) {
       status.innerText = "Thiết bị không hỗ trợ thu âm";
       status.className = "text-[11px] font-bold text-rose-600 text-right";
@@ -2624,41 +2737,90 @@ async function toggleStation1FallbackRecord(index) {
     return;
   }
 
-  st1FallbackRecorder.ondataavailable = (ev) => {
-    if (ev.data && ev.data.size > 0) st1FallbackChunks.push(ev.data);
+  localRecorder.ondataavailable = (ev) => {
+    if (ev.data && ev.data.size > 0) localChunks.push(ev.data);
   };
 
-  st1FallbackRecorder.onstop = () => {
+  localRecorder.onerror = () => {
     clearTimeout(st1FallbackAutoStopTimer);
-    const blob = buildRecordedAudioBlob(st1FallbackChunks, st1FallbackRecorder);
-    const url = URL.createObjectURL(blob);
-    if (audioEl) {
-      audioEl.src = url;
-      audioEl.classList.remove('hidden');
+    if (st1FallbackRecorder === localRecorder) {
+      st1FallbackRecorder = null;
+      st1FallbackIndex = null;
     }
-    if (btn) {
-      btn.className = "w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center transition";
-    }
+    resetSt1MicButton(localIndex);
     if (status) {
-      status.innerHTML = `<i class="fa-solid fa-check text-emerald-600"></i> Đã thu âm — bấm nghe lại`;
-      status.className = "text-[11px] font-bold text-emerald-600 text-right";
+      status.innerText = "Lỗi thu âm trên thiết bị, thử lại nhé";
+      status.className = "text-[11px] font-bold text-rose-600 text-right";
     }
-    st1FallbackIndex = null;
+  };
+
+  localRecorder.onstop = () => {
+    if (st1FallbackRecorder === localRecorder) {
+      clearTimeout(st1FallbackAutoStopTimer);
+      st1FallbackRecorder = null;
+      st1FallbackIndex = null;
+    }
+    const localBtn = document.getElementById(`mic-btn-${localIndex}`);
+    const localStatus = document.getElementById(`oral-status-${localIndex}`);
+    const localAudioEl = document.getElementById(`st1-audio-play-${localIndex}`);
+
+    if (localChunks.length === 0) {
+      resetSt1MicButton(localIndex);
+      if (localStatus) {
+        localStatus.innerText = "Chưa ghi được âm thanh, thử lại nhé";
+        localStatus.className = "text-[11px] font-bold text-slate-500 text-right";
+      }
+      return;
+    }
+
+    const blob = buildRecordedAudioBlob(localChunks, localRecorder);
+    if (st1AudioObjectUrls[localIndex]) {
+      try { URL.revokeObjectURL(st1AudioObjectUrls[localIndex]); } catch (e) {}
+    }
+    const url = URL.createObjectURL(blob);
+    st1AudioObjectUrls[localIndex] = url;
+    if (localAudioEl) {
+      localAudioEl.src = url;
+      localAudioEl.classList.remove('hidden');
+    }
+    if (localBtn) {
+      localBtn.className = "w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center transition";
+    }
+    if (localStatus) {
+      localStatus.innerHTML = `<i class="fa-solid fa-check text-emerald-600"></i> Đã thu âm — bấm nghe lại`;
+      localStatus.className = "text-[11px] font-bold text-emerald-600 text-right";
+    }
+    // Nhả phần cứng micro ngay khi dừng thu âm từ vựng (nếu không có ghi âm khác đang chạy)
+    if (!st1FallbackRecorder && !(activeMediaRecorder && activeMediaRecorder.state === 'recording')) {
+      releasePersistentAudioStream();
+    }
   };
 
   if (btn) {
     btn.className = "w-8 h-8 rounded-lg bg-rose-500 text-white flex items-center justify-center transition recording-pulse";
   }
   if (status) {
-    status.innerText = "Đang thu âm... (bấm lại để dừng)";
+    status.innerText = `${noticePrefix}Đang thu âm... (bấm lại để dừng)`;
     status.className = "text-[11px] font-bold text-rose-500 text-right";
   }
 
-  st1FallbackRecorder.start();
+  try {
+    localRecorder.start();
+  } catch (e) {
+    st1FallbackRecorder = null;
+    st1FallbackIndex = null;
+    resetSt1MicButton(localIndex);
+    if (status) {
+      status.innerText = "Không thể bắt đầu thu âm trên thiết bị";
+      status.className = "text-[11px] font-bold text-rose-600 text-right";
+    }
+    return;
+  }
+
   // Tự động dừng sau 5 giây để tránh quên tắt trên điện thoại
   st1FallbackAutoStopTimer = setTimeout(() => {
-    if (st1FallbackRecorder && st1FallbackRecorder.state === 'recording' && st1FallbackIndex === index) {
-      st1FallbackRecorder.stop();
+    if (st1FallbackRecorder === localRecorder && localRecorder.state === 'recording') {
+      try { localRecorder.stop(); } catch (e) {}
     }
   }, 5000);
 }
@@ -2669,109 +2831,174 @@ function testOralPronunciation(index) {
   const btn = document.getElementById(`mic-btn-${index}`);
   const status = document.getElementById(`oral-status-${index}`);
 
+  // Always cancel TTS playback first so mic doesn't record speaker echo
+  cancelStation1TTS();
+
+  // Toggle OFF if user taps the currently listening word again
+  if (activeSt1Recognition && activeSt1BtnIndex === index) {
+    st1RequestSeq++;
+    stopActiveSt1RecognitionSilently();
+    if (status) {
+      status.innerText = "Đã dừng — bấm để thử lại";
+      status.className = "text-[11px] font-bold text-slate-500 text-right";
+    }
+    return;
+  }
+
   // Always check SpeechRecognition support fresh
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRec) {
-    // Fallback sang thu âm & nghe lại bằng MediaRecorder (hỗ trợ iPhone Safari, Firefox...)
+    // Fallback sang thu âm & nghe lại bằng MediaRecorder (hỗ trợ iPhone Safari cũ, Firefox...)
     toggleStation1FallbackRecord(index);
     return;
   }
 
-  // Stop any previous recognition cleanly
-  if (activeSt1Recognition) {
-    try { activeSt1Recognition.abort(); } catch (e) {}
-    if (activeSt1BtnIndex !== null) resetSt1MicButton(activeSt1BtnIndex);
-    activeSt1Recognition = null;
+  // Stop any previous AI recognition, fallback recorder, or station 3 recorder cleanly
+  if (st1FallbackRecorder && st1FallbackRecorder.state === 'recording') {
+    const wasSameFallback = st1FallbackIndex === index;
+    clearTimeout(st1FallbackAutoStopTimer);
+    try { st1FallbackRecorder.stop(); } catch (e) {}
+    if (wasSameFallback) return;
   }
+  stopActiveSt1RecognitionSilently();
+  stopOtherActiveRecordersForSt1();
 
-  // Giải phóng luồng getUserMedia nền để tránh xung đột phần cứng micro trên Android/iOS
-  releasePersistentAudioStream();
+  // Giải phóng luồng getUserMedia nền nếu còn mở để tránh xung đột phần cứng micro trên Android/iOS
+  const releasedLiveStream = releasePersistentAudioStream();
+  const reqSeq = ++st1RequestSeq;
 
-  let gotOutcome = false;
-  const recognition = new SpeechRec();
-  recognition.lang = 'en-US';
-  recognition.interimResults = false;
-  recognition.maxAlternatives = 1;
-  activeSt1Recognition = recognition;
-  activeSt1BtnIndex = index;
+  const startRecognitionNow = () => {
+    if (reqSeq !== st1RequestSeq) return;
 
-  if (btn) {
-    btn.className = "w-8 h-8 rounded-lg bg-rose-500 text-white flex items-center justify-center transition recording-pulse";
-  }
-  if (status) {
-    status.innerText = "Đang lắng nghe...";
-    status.className = "text-[11px] font-bold text-rose-500 text-right";
-  }
+    let gotOutcome = false;
+    const recognition = new SpeechRec();
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 3;
+    recognition._intentionallyAborted = false;
+    activeSt1Recognition = recognition;
+    activeSt1BtnIndex = index;
 
-  recognition.onresult = (event) => {
-    gotOutcome = true;
-    const transcript = (event.results[0][0].transcript || '').toLowerCase().trim();
-    if (transcript.includes(targetWord.toLowerCase())) {
-      if (status) {
-        status.innerHTML = `<i class="fa-solid fa-check text-emerald-600"></i> Chuẩn: "${transcript}"`;
-        status.className = "text-[11px] font-bold text-emerald-600 text-right";
-      }
-      if (btn) {
-        btn.className = "w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center transition";
-      }
-    } else {
-      if (status) {
-        status.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Nghe là: "${transcript}"`;
-        status.className = "text-[11px] font-bold text-amber-600 text-right";
-      }
-      if (btn) {
-        btn.className = "w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center transition";
-      }
+    if (btn) {
+      btn.className = "w-8 h-8 rounded-lg bg-rose-500 text-white flex items-center justify-center transition recording-pulse";
     }
-  };
-
-  recognition.onerror = (event) => {
-    gotOutcome = true;
-    const errCode = event && event.error ? event.error : 'unknown';
-    let msg = `Lỗi mic (${errCode})`;
-    if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
-      updateMicStatusUI('denied');
-      msg = isInAppBrowser()
-        ? "Bị chặn trong Zalo/FB — mở Safari/Chrome"
-        : "Chưa cấp quyền Micro";
-    } else if (errCode === 'no-speech') {
-      msg = "Chưa nghe thấy giọng, thử lại nhé";
-    } else if (errCode === 'audio-capture') {
-      msg = "Không tìm thấy Micro trên thiết bị";
-    } else if (errCode === 'network') {
-      msg = "Lỗi mạng khi nhận diện giọng nói";
-    } else if (errCode === 'aborted') {
-      msg = "Đã dừng lắng nghe";
-    }
-    resetSt1MicButton(index);
     if (status) {
-      status.innerText = msg;
+      status.innerText = "Đang lắng nghe...";
       status.className = "text-[11px] font-bold text-rose-500 text-right";
     }
-  };
 
-  recognition.onend = () => {
-    if (activeSt1Recognition === recognition) {
-      activeSt1Recognition = null;
-      activeSt1BtnIndex = null;
-    }
-    if (!gotOutcome) {
+    recognition.onresult = (event) => {
+      if (recognition._intentionallyAborted) return;
+      gotOutcome = true;
+      const alternatives = [];
+      if (event && event.results && event.results[0]) {
+        for (let i = 0; i < event.results[0].length; i++) {
+          alternatives.push(event.results[0][i].transcript || '');
+        }
+      }
+      const primaryTranscript = (alternatives[0] || '').trim();
+      const matchedAlt = alternatives.find(alt => isPronunciationMatch(alt, targetWord));
+
+      if (matchedAlt) {
+        if (status) {
+          status.innerHTML = `<i class="fa-solid fa-check text-emerald-600"></i> Chuẩn: "${matchedAlt.trim()}"`;
+          status.className = "text-[11px] font-bold text-emerald-600 text-right";
+        }
+        if (btn) {
+          btn.className = "w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center transition";
+        }
+      } else {
+        if (status) {
+          status.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-500"></i> Nghe là: "${primaryTranscript}"`;
+          status.className = "text-[11px] font-bold text-amber-600 text-right";
+        }
+        if (btn) {
+          btn.className = "w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center transition";
+        }
+      }
+    };
+
+    recognition.onerror = (event) => {
+      if (recognition._intentionallyAborted) return;
+      gotOutcome = true;
+      const errCode = event && event.error ? event.error : 'unknown';
+
+      if (activeSt1Recognition === recognition) {
+        activeSt1Recognition = null;
+        activeSt1BtnIndex = null;
+      }
+
+      if (errCode === 'aborted') {
+        resetSt1MicButton(index);
+        if (status) {
+          status.innerText = "Đã dừng — bấm để thử lại";
+          status.className = "text-[11px] font-bold text-slate-500 text-right";
+        }
+        return;
+      }
+
+      // Tự động chuyển sang thu âm & nghe lại nếu thiết bị/trình duyệt không hỗ trợ SpeechRecognition API
+      if (errCode === 'service-not-allowed' || errCode === 'network' || errCode === 'audio-capture') {
+        const noticeMap = {
+          'service-not-allowed': isIOSDevice() ? "iOS chặn AI giọng nói, chuyển sang thu âm" : "Trình duyệt chặn AI, chuyển sang thu âm",
+          'network': "Mạng yếu, chuyển sang thu âm nghe lại",
+          'audio-capture': "Chuyển sang chế độ thu âm thường"
+        };
+        resetSt1MicButton(index);
+        toggleStation1FallbackRecord(index, { notice: noticeMap[errCode] || "Chuyển sang thu âm" });
+        return;
+      }
+
+      let msg = `Lỗi mic (${errCode})`;
+      if (errCode === 'not-allowed') {
+        updateMicStatusUI('denied');
+        msg = isInAppBrowser()
+          ? "Bị chặn trong Zalo/FB — mở Safari/Chrome"
+          : "Chưa cấp quyền Micro";
+      } else if (errCode === 'no-speech') {
+        msg = "Chưa nghe thấy giọng, thử nói to hơn nhé";
+      }
       resetSt1MicButton(index);
       if (status) {
-        status.innerText = "Chưa nghe thấy giọng, bấm thử lại";
-        status.className = "text-[11px] font-bold text-slate-500 text-right";
+        status.innerText = msg;
+        status.className = errCode === 'no-speech'
+          ? "text-[11px] font-bold text-slate-500 text-right"
+          : "text-[11px] font-bold text-rose-500 text-right";
       }
+    };
+
+    recognition.onend = () => {
+      if (activeSt1Recognition === recognition) {
+        activeSt1Recognition = null;
+        activeSt1BtnIndex = null;
+      }
+      if (!gotOutcome && !recognition._intentionallyAborted) {
+        resetSt1MicButton(index);
+        if (status) {
+          status.innerText = "Chưa nghe thấy giọng, bấm thử lại";
+          status.className = "text-[11px] font-bold text-slate-500 text-right";
+        }
+      }
+    };
+
+    try {
+      recognition.start();
+    } catch (e) {
+      // Nếu thiết bị báo lỗi khi gọi SpeechRecognition, tự chuyển sang chế độ thu âm thường
+      if (activeSt1Recognition === recognition) {
+        activeSt1Recognition = null;
+        activeSt1BtnIndex = null;
+      }
+      resetSt1MicButton(index);
+      toggleStation1FallbackRecord(index, { notice: "Chuyển sang thu âm" });
     }
   };
 
-  try {
-    recognition.start();
-  } catch (e) {
-    // Nếu thiết bị báo lỗi khi gọi SpeechRecognition, tự chuyển sang chế độ thu âm thường
-    activeSt1Recognition = null;
-    activeSt1BtnIndex = null;
-    resetSt1MicButton(index);
-    toggleStation1FallbackRecord(index);
+  if (releasedLiveStream) {
+    // Đợi phần cứng micro trên iOS/Android giải phóng hoàn toàn rồi mới bật SpeechRecognition
+    setTimeout(startRecognitionNow, 220);
+  } else {
+    startRecognitionNow();
   }
 }
 
@@ -4264,20 +4491,30 @@ updateGamificationUI();
 function switchTeacherTab(tabName) {
   const dashBtn = document.getElementById('teacher-tab-dashboard');
   const edBtn = document.getElementById('teacher-tab-editor');
+  const testsBtn = document.getElementById('teacher-tab-tests');
   const dashPanel = document.getElementById('teacher-panel-dashboard');
   const edPanel = document.getElementById('teacher-panel-editor');
+  const testsPanel = document.getElementById('teacher-panel-tests');
+
+  const inactiveCls = "px-4 py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100 flex items-center gap-2 transition";
+  if (dashBtn) dashBtn.className = inactiveCls;
+  if (edBtn) edBtn.className = inactiveCls;
+  if (testsBtn) testsBtn.className = inactiveCls;
+  if (dashPanel) dashPanel.classList.add('hidden');
+  if (edPanel) edPanel.classList.add('hidden');
+  if (testsPanel) testsPanel.classList.add('hidden');
 
   if (tabName === 'editor') {
-    dashBtn.className = "px-4 py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100 flex items-center gap-2 transition";
-    edBtn.className = "px-4 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 text-white shadow-sm flex items-center gap-2 transition";
-    dashPanel.classList.add('hidden');
-    edPanel.classList.remove('hidden');
+    if (edBtn) edBtn.className = "px-4 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 text-white shadow-sm flex items-center gap-2 transition";
+    if (edPanel) edPanel.classList.remove('hidden');
     initCourseEditor();
+  } else if (tabName === 'tests') {
+    if (testsBtn) testsBtn.className = "px-4 py-2 rounded-xl text-xs font-extrabold bg-red-600 text-white shadow-sm flex items-center gap-2 transition";
+    if (testsPanel) testsPanel.classList.remove('hidden');
+    loadTeacherTests(true);
   } else {
-    dashBtn.className = "px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow-sm flex items-center gap-2 transition";
-    edBtn.className = "px-4 py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100 flex items-center gap-2 transition";
-    dashPanel.classList.remove('hidden');
-    edPanel.classList.add('hidden');
+    if (dashBtn) dashBtn.className = "px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow-sm flex items-center gap-2 transition";
+    if (dashPanel) dashPanel.classList.remove('hidden');
   }
 }
 
@@ -4640,4 +4877,818 @@ function importCourseEditorJSON(event) {
     }
   };
   reader.readAsText(file);
+}
+
+
+// ================= 15. PROGRESS TEST, REVIEW & ANTI-CHEAT MODULE =================
+let activeCycleTest = null;
+let testTimerInterval = null;
+let testTimeRemainingSec = 1800;
+let testStartTimestamp = 0;
+let testTabViolations = 0;
+let testListeningPlays = 0;
+let testSpeakingAudios = {};
+let testSpeakingRecorder = null;
+let testSpeakingChunks = [];
+let testSpeakingActiveQId = null;
+let testIsActive = false;
+let studentTestsDB = [];
+let teacherTestsDB = [];
+let currentGradingTest = null;
+
+function getReviewDoneMap() {
+  const userKey = (currentUser && currentUser.username) ? currentUser.username : 'guest';
+  try {
+    return JSON.parse(localStorage.getItem(`a1_review_done_${userKey}`) || '{}');
+  } catch (e) {
+    return {};
+  }
+}
+
+function markCycleReviewDone(cycleId) {
+  const userKey = (currentUser && currentUser.username) ? currentUser.username : 'guest';
+  const map = getReviewDoneMap();
+  map[cycleId] = true;
+  try {
+    localStorage.setItem(`a1_review_done_${userKey}`, JSON.stringify(map));
+  } catch (e) {}
+  renderCyclesRoadmap();
+  alert(`✅ Bạn đã hoàn thành phần Review Cycle ${cycleId}! Nút "Bắt đầu Test 30 phút" đã được mở khóa.`);
+}
+
+function renderCyclesRoadmap() {
+  const grid = document.getElementById('cycles-roadmap-grid');
+  if (!grid || !window.A1_CYCLES_DATA) return;
+  const doneMap = getReviewDoneMap();
+
+  grid.innerHTML = window.A1_CYCLES_DATA.map(c => {
+    const isReviewed = Boolean(doneMap[c.id]);
+    const submitted = studentTestsDB.find(t => (t.cycleTitle || '').toLowerCase().includes(`cycle ${c.id}`));
+    let statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-500">Sắp mở</span>`;
+    if (!c.comingSoon) {
+      if (submitted && submitted.status === 'Approved') {
+        statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">Đã duyệt: ${submitted.totalScore}/100</span>`;
+      } else if (submitted) {
+        statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">Đã nộp • Chờ duyệt</span>`;
+      } else if (isReviewed) {
+        statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-700">Đã mở khóa Test</span>`;
+      } else {
+        statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700">Cần Review trước</span>`;
+      }
+    }
+
+    return `
+      <div class="bg-white rounded-2xl border ${c.comingSoon ? 'border-slate-200 opacity-75' : 'border-emerald-200 shadow-sm hover:shadow-md'} p-5 flex flex-col justify-between gap-4 transition">
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-green-800 to-red-800 text-white text-[11px] font-extrabold">${c.unitsLabel}</span>
+            ${statusBadge}
+          </div>
+          <h3 class="text-base font-extrabold text-slate-900">${c.title}</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">${c.description}</p>
+          <div class="text-[11px] text-slate-400 font-mono"><i class="fa-regular fa-clock mr-1"></i> ${c.durationMinutes} phút • File: ${c.reviewFile}</div>
+        </div>
+        ${c.comingSoon ? `
+          <button disabled class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold cursor-not-allowed">Đang cập nhật</button>
+        ` : `
+          <div class="flex gap-2">
+            <button onclick="openCycleReview(${c.id})" class="flex-1 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold transition">
+              <i class="fa-solid fa-book-open mr-1"></i> Review
+            </button>
+            <button onclick="startCycleTest(${c.id})" ${isReviewed ? '' : 'title="Hãy hoàn thành Review trước!"'} class="flex-1 py-2.5 rounded-xl text-xs font-extrabold transition ${isReviewed ? 'bg-red-600 hover:bg-red-700 text-white shadow' : 'bg-slate-200 text-slate-500 hover:bg-slate-300'}">
+              <i class="fa-solid ${isReviewed ? 'fa-play' : 'fa-lock'} mr-1"></i> Test 30p
+            </button>
+          </div>
+        `}
+      </div>
+    `;
+  }).join('');
+}
+
+function openCycleReview(cycleId) {
+  const cycle = (window.A1_CYCLES_DATA || []).find(c => c.id === cycleId);
+  const panel = document.getElementById('cycle-review-panel');
+  if (!cycle || !panel || !cycle.reviewSummary) return;
+
+  panel.innerHTML = `
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+      <div>
+        <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Ôn tập trước khi thi • ${cycle.unitsLabel}</span>
+        <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">Tổng hợp Review: ${cycle.title}</h3>
+      </div>
+      <button onclick="document.getElementById('cycle-review-panel').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-xl">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      ${cycle.reviewSummary.map(item => `
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[11px] font-extrabold">${item.unit}</span>
+            <span class="text-sm font-extrabold text-slate-900">${item.title}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${item.vocab.map(w => `<span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700">${w}</span>`).join('')}
+          </div>
+          <div class="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 font-semibold">
+            <i class="fa-solid fa-comment-dots mr-1"></i> ${item.pattern}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="flex flex-wrap items-center justify-end gap-3 pt-3 border-t border-slate-100">
+      <button onclick="markCycleReviewDone(${cycle.id})" class="btn-3d px-6 py-3 bg-emerald-600 hover:bg-emerald-700 border-b-4 border-emerald-800 text-white rounded-2xl text-sm font-extrabold shadow-lg transition">
+        <i class="fa-solid fa-circle-check mr-1"></i> Tôi đã ôn xong — Mở khóa bài Test 30 phút
+      </button>
+    </div>
+  `;
+  panel.classList.remove('hidden');
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function getTestDraftKey(cycleId) {
+  const u = (currentUser && currentUser.username) ? currentUser.username : 'guest';
+  return `a1_test_draft_${u}_c${cycleId}`;
+}
+
+function saveTestDraft() {
+  if (!activeCycleTest) return;
+  const draft = { answers: collectTestAnswers(), timeRemainingSec: testTimeRemainingSec, violations: testTabViolations };
+  try {
+    localStorage.setItem(getTestDraftKey(activeCycleTest.id), JSON.stringify(draft));
+    const el = document.getElementById('test-runner-draft-status');
+    if (el) el.innerText = `Đã tự lưu nháp lúc ${new Date().toLocaleTimeString()}`;
+  } catch (e) {}
+}
+
+function requestTestFullscreen() {
+  const el = document.documentElement;
+  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+}
+
+function handleTestVisibilityOrBlur() {
+  if (!testIsActive || !activeCycleTest) return;
+  if (document.hidden || !document.hasFocus()) {
+    testTabViolations++;
+    const cntEl = document.getElementById('test-violation-count');
+    if (cntEl) cntEl.innerText = testTabViolations;
+    const warnBox = document.getElementById('test-cheat-warning');
+    const warnTxt = document.getElementById('test-cheat-warning-text');
+    const maxV = activeCycleTest.maxViolations || 3;
+    if (warnBox && warnTxt) {
+      warnTxt.innerText = `Cảnh báo (${testTabViolations}/${maxV}): Phát hiện bạn rời khỏi màn hình thi! Nếu vi phạm ${maxV} lần hệ thống sẽ tự động thu bài.`;
+      warnBox.classList.remove('hidden');
+    }
+    saveTestDraft();
+    if (testTabViolations >= maxV) {
+      alert(`⛔ Bạn đã rời khỏi màn hình thi ${testTabViolations} lần. Hệ thống sẽ tự động nộp bài ngay bây giờ!`);
+      submitCycleTest(true);
+    }
+  }
+}
+
+document.addEventListener('visibilitychange', handleTestVisibilityOrBlur);
+window.addEventListener('blur', () => {
+  if (testIsActive) setTimeout(() => { if (!document.hasFocus() && testIsActive) handleTestVisibilityOrBlur(); }, 300);
+});
+
+// Chặn copy / cut / paste / chuột phải trong vùng thi
+['copy', 'cut', 'paste', 'contextmenu'].forEach(evtName => {
+  document.addEventListener(evtName, (e) => {
+    if (!testIsActive) return;
+    const runner = document.getElementById('view-test-runner');
+    if (runner && runner.contains(e.target)) {
+      if (evtName === 'paste' && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) {
+        e.preventDefault();
+        alert('Không được phép dán (Paste) nội dung trong khi làm bài thi!');
+      } else if (evtName !== 'paste') {
+        e.preventDefault();
+      }
+    }
+  });
+});
+
+function startCycleTest(cycleId) {
+  const doneMap = getReviewDoneMap();
+  if (!doneMap[cycleId]) {
+    alert('Bạn cần hoàn thành mục Review của Cycle này trước khi vào làm bài Test 30 phút!');
+    openCycleReview(cycleId);
+    return;
+  }
+  const cycle = (window.A1_CYCLES_DATA || []).find(c => c.id === cycleId);
+  if (!cycle || cycle.comingSoon) return;
+
+  if (!confirm(`Bắt đầu ${cycle.title} (${cycle.durationMinutes} phút)?\n\nLưu ý:\n• Đồng hồ đếm ngược 30 phút, hết giờ tự nộp.\n• Không chuyển tab / mở ứng dụng khác (vi phạm 3 lần tự thu bài).\n• Không copy / paste nội dung đề.`)) {
+    return;
+  }
+
+  activeCycleTest = cycle;
+  testTimeRemainingSec = (cycle.durationMinutes || 30) * 60;
+  testStartTimestamp = Date.now();
+  testTabViolations = 0;
+  testListeningPlays = 0;
+  testSpeakingAudios = {};
+  testIsActive = true;
+
+  // Khôi phục bản nháp nếu có
+  let savedDraft = null;
+  try { savedDraft = JSON.parse(localStorage.getItem(getTestDraftKey(cycleId)) || 'null'); } catch (e) {}
+  if (savedDraft && savedDraft.timeRemainingSec > 30) {
+    testTimeRemainingSec = savedDraft.timeRemainingSec;
+    testTabViolations = savedDraft.violations || 0;
+  }
+
+  document.getElementById('test-runner-title').innerText = `${cycle.title} (${cycle.unitsLabel})`;
+  document.getElementById('test-violation-count').innerText = testTabViolations;
+  document.getElementById('test-cheat-warning').classList.add('hidden');
+  renderTestRunnerBody(cycle, savedDraft ? savedDraft.answers : null);
+  navigate('test-runner');
+  requestTestFullscreen();
+  startTestTimer();
+}
+
+function startTestTimer() {
+  clearInterval(testTimerInterval);
+  const updateDisplay = () => {
+    const m = String(Math.floor(testTimeRemainingSec / 60)).padStart(2, '0');
+    const s = String(testTimeRemainingSec % 60).padStart(2, '0');
+    const disp = document.getElementById('test-timer-display');
+    const box = document.getElementById('test-timer-box');
+    if (disp) disp.innerText = `${m}:${s}`;
+    if (box) {
+      box.className = testTimeRemainingSec <= 300
+        ? "px-3.5 py-1.5 rounded-xl bg-rose-600 text-white font-mono text-sm sm:text-base font-black shadow animate-pulse"
+        : "px-3.5 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-mono text-sm sm:text-base font-black shadow";
+    }
+  };
+  updateDisplay();
+  testTimerInterval = setInterval(() => {
+    if (!testIsActive) { clearInterval(testTimerInterval); return; }
+    testTimeRemainingSec--;
+    updateDisplay();
+    if (testTimeRemainingSec % 15 === 0) saveTestDraft();
+    if (testTimeRemainingSec <= 0) {
+      clearInterval(testTimerInterval);
+      alert('⏰ Đã hết 30 phút! Hệ thống tự động nộp bài của bạn.');
+      submitCycleTest(true);
+    }
+  }, 1000);
+}
+
+function renderTestRunnerBody(cycle, draftAnswers) {
+  const body = document.getElementById('test-runner-body');
+  if (!body) return;
+  const da = draftAnswers || { listening: {}, matching: {}, choices: {}, notes: {}, tf: {}, writing: {} };
+
+  body.innerHTML = `
+    <!-- PART 1: LISTENING -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">${cycle.listening.title}</h3>
+          <p class="text-xs text-slate-500 mt-0.5">${cycle.listening.instruction}</p>
+        </div>
+        <button id="btn-play-test-listening" onclick="playTestListeningAudio()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow flex items-center gap-2 transition">
+          <i class="fa-solid fa-headphones"></i> Nghe hội thoại (<span id="test-listen-plays">0</span>/${cycle.listening.maxPlays})
+        </button>
+      </div>
+      <div class="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs">
+        <span class="font-extrabold text-blue-900 mr-2">Word Bank:</span>
+        ${cycle.listening.wordBank.map(w => `<span class="inline-block px-2.5 py-0.5 mr-1.5 mb-1 rounded-lg bg-white border border-blue-200 font-bold text-slate-700">${w}</span>`).join('')}
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        ${cycle.listening.items.map(it => `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <label class="block text-xs font-bold text-slate-700">${it.label}</label>
+            <select id="t-listen-${it.id}" onchange="saveTestDraft()" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="">— Chọn từ —</option>
+              ${cycle.listening.wordBank.map(w => `<option value="${w}" ${da.listening && da.listening[it.id] === w ? 'selected' : ''}>${w}</option>`).join('')}
+            </select>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- PART 2: VOCAB & GRAMMAR -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+      <div class="border-b border-slate-100 pb-3">
+        <h3 class="text-base font-extrabold text-slate-900">${cycle.vocabGrammar.title}</h3>
+      </div>
+      <div class="space-y-2.5">
+        <div class="text-xs font-extrabold text-indigo-700">${cycle.vocabGrammar.matchingInstruction}</div>
+        ${cycle.vocabGrammar.matching.map(m => `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="text-sm font-extrabold text-slate-900">${m.word} <span class="text-[11px] font-bold text-slate-400">(${m.unit})</span></div>
+            <select id="t-match-${m.id}" onchange="saveTestDraft()" class="sm:w-64 px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold outline-none">
+              <option value="">— Chọn nghĩa —</option>
+              ${cycle.vocabGrammar.matchingOptions.map(opt => `<option value="${opt}" ${da.matching && da.matching[m.id] === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+            </select>
+          </div>
+        `).join('')}
+      </div>
+      <div class="space-y-2.5 pt-2 border-t border-slate-100">
+        <div class="text-xs font-extrabold text-indigo-700">${cycle.vocabGrammar.choiceInstruction}</div>
+        ${cycle.vocabGrammar.choices.map((c, idx) => `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="text-xs sm:text-sm font-bold text-slate-800">${idx + 1}. ${c.q}</div>
+            <div class="flex flex-wrap gap-2">
+              ${c.options.map(opt => `
+                <label class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold cursor-pointer flex items-center gap-1.5 hover:border-indigo-400">
+                  <input type="radio" name="t-choice-${c.id}" value="${opt}" onchange="saveTestDraft()" ${da.choices && da.choices[c.id] === opt ? 'checked' : ''}> ${opt}
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- PART 3: READING -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+      <div class="border-b border-slate-100 pb-3">
+        <h3 class="text-base font-extrabold text-slate-900">${cycle.reading.title}</h3>
+      </div>
+      <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-slate-800 leading-relaxed font-medium">
+        ${cycle.reading.passage}
+      </div>
+      <div class="space-y-2.5">
+        <div class="text-xs font-extrabold text-emerald-700">${cycle.reading.noteInstruction}</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          ${cycle.reading.notes.map(n => `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+              <label class="block text-xs font-bold text-slate-700">${n.label}</label>
+              <input type="text" id="t-note-${n.id}" oninput="saveTestDraft()" value="${(da.notes && da.notes[n.id]) || ''}" placeholder="Điền 1 từ..." class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500">
+            </div>
+          `).join('')}
+        </div>
+      </div>
+      <div class="space-y-2.5 pt-2 border-t border-slate-100">
+        <div class="text-xs font-extrabold text-emerald-700">${cycle.reading.tfInstruction}</div>
+        ${cycle.reading.tf.map(q => `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-bold text-slate-800">${q.statement}</span>
+            <div class="flex gap-2 shrink-0">
+              ${['True', 'False'].map(v => `
+                <label class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold cursor-pointer flex items-center gap-1.5">
+                  <input type="radio" name="t-tf-${q.id}" value="${v}" onchange="saveTestDraft()" ${da.tf && da.tf[q.id] === v ? 'checked' : ''}> ${v}
+                </label>
+              `).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- PART 4: WRITING -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+      <div class="border-b border-slate-100 pb-3">
+        <h3 class="text-base font-extrabold text-slate-900">${cycle.writing.title}</h3>
+        <p class="text-xs text-slate-500 mt-0.5">${cycle.writing.instruction}</p>
+      </div>
+      <div class="space-y-3">
+        ${cycle.writing.prompts.map((p, i) => `
+          <div class="space-y-1">
+            <label class="block text-xs sm:text-sm font-extrabold text-slate-800">${i + 1}. ${p.q}</label>
+            <textarea id="t-write-${p.id}" oninput="saveTestDraft()" rows="2" placeholder="${p.placeholder}" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm outline-none focus:bg-white focus:ring-2 focus:ring-indigo-500 select-text">${(da.writing && da.writing[p.id]) || ''}</textarea>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- PART 5: SPEAKING (MR. HENRY ASKS ALOUD) -->
+    <div class="bg-white rounded-2xl border-2 border-amber-300 shadow-sm p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center gap-4 border-b border-slate-100 pb-4">
+        <div class="w-14 h-14 rounded-full overflow-hidden ring-2 ring-amber-400 shrink-0 bg-[#fdf3d7]">
+          <img src="mr_henry_christmas.jpg" alt="Mr Henry" class="w-full h-full object-cover object-top">
+        </div>
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">${cycle.speaking.title}</h3>
+          <p class="text-xs text-slate-500 mt-0.5">${cycle.speaking.instruction}</p>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        ${cycle.speaking.questions.map(q => `
+          <div class="p-3.5 rounded-xl bg-amber-50/40 border border-amber-200 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="px-2 py-0.5 rounded bg-white border border-amber-200 text-[10px] font-extrabold text-amber-800">${q.topic}</span>
+                <div class="text-xs sm:text-sm font-extrabold text-slate-900 mt-1">${q.id}. ${q.q}</div>
+              </div>
+              <button onclick="speakTestQuestion(${q.id})" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shrink-0" title="Mr. Henry đọc câu hỏi">
+                <i class="fa-solid fa-volume-high mr-1"></i> Nghe
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btn-test-rec-${q.id}" onclick="toggleTestSpeakingRec(${q.id})" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-microphone"></i> Ghi âm trả lời
+              </button>
+              <span id="test-rec-status-${q.id}" class="text-[11px] font-semibold text-slate-500">Chưa ghi âm</span>
+            </div>
+            <audio id="test-rec-play-${q.id}" controls class="hidden w-full h-8"></audio>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function playTestListeningAudio() {
+  if (!activeCycleTest || !('speechSynthesis' in window)) {
+    alert('Trình duyệt không hỗ trợ phát giọng nói.');
+    return;
+  }
+  const maxP = activeCycleTest.listening.maxPlays || 2;
+  if (testListeningPlays >= maxP) {
+    alert(`Bạn đã nghe đủ tối đa ${maxP} lần cho phần Listening!`);
+    return;
+  }
+  testListeningPlays++;
+  const cntEl = document.getElementById('test-listen-plays');
+  if (cntEl) cntEl.innerText = testListeningPlays;
+  window.speechSynthesis.cancel();
+  const fullText = activeCycleTest.listening.scriptLines.map(l => l.text).join(' ');
+  const u = new SpeechSynthesisUtterance(fullText);
+  u.lang = 'en-US';
+  u.rate = 0.82;
+  window.speechSynthesis.speak(u);
+}
+
+function speakTestQuestion(qId) {
+  if (!activeCycleTest || !('speechSynthesis' in window)) return;
+  const q = activeCycleTest.speaking.questions.find(x => x.id === qId);
+  if (!q) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(q.q);
+  u.lang = 'en-US';
+  u.rate = 0.88;
+  window.speechSynthesis.speak(u);
+}
+
+async function toggleTestSpeakingRec(qId) {
+  const btn = document.getElementById(`btn-test-rec-${qId}`);
+  const st = document.getElementById(`test-rec-status-${qId}`);
+  const playEl = document.getElementById(`test-rec-play-${qId}`);
+
+  if (testSpeakingRecorder && testSpeakingRecorder.state === 'recording' && testSpeakingActiveQId === qId) {
+    testSpeakingRecorder.stop();
+    return;
+  }
+  if (testSpeakingRecorder && testSpeakingRecorder.state === 'recording') {
+    try { testSpeakingRecorder.stop(); } catch (e) {}
+  }
+
+  const stream = await getAudioStream();
+  if (!stream) return;
+
+  testSpeakingChunks = [];
+  testSpeakingActiveQId = qId;
+  try {
+    testSpeakingRecorder = createCompatibleMediaRecorder(stream);
+  } catch (e) {
+    alert('Lỗi ghi âm: ' + e.message);
+    return;
+  }
+
+  testSpeakingRecorder.ondataavailable = (ev) => {
+    if (ev.data && ev.data.size > 0) testSpeakingChunks.push(ev.data);
+  };
+  testSpeakingRecorder.onstop = () => {
+    const blob = buildRecordedAudioBlob(testSpeakingChunks, testSpeakingRecorder);
+    if (playEl) {
+      playEl.src = URL.createObjectURL(blob);
+      playEl.classList.remove('hidden');
+    }
+    const reader = new FileReader();
+    reader.readAsDataURL(blob);
+    reader.onloadend = () => {
+      testSpeakingAudios[qId] = reader.result;
+    };
+    if (btn) {
+      btn.className = "px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition";
+      btn.innerHTML = `<i class="fa-solid fa-rotate-right"></i> Thu lại`;
+    }
+    if (st) {
+      st.innerText = "Đã ghi âm xong ✓";
+      st.className = "text-[11px] font-bold text-emerald-600";
+    }
+    testSpeakingActiveQId = null;
+  };
+
+  if (btn) {
+    btn.className = "px-3 py-1.5 rounded-lg bg-amber-500 text-white text-xs font-bold flex items-center gap-1.5 recording-pulse";
+    btn.innerHTML = `<i class="fa-solid fa-stop"></i> Dừng ghi âm`;
+  }
+  if (st) {
+    st.innerText = "Đang ghi âm...";
+    st.className = "text-[11px] font-bold text-rose-500";
+  }
+  testSpeakingRecorder.start();
+}
+
+function collectTestAnswers() {
+  const out = { listening: {}, matching: {}, choices: {}, notes: {}, tf: {}, writing: {} };
+  if (!activeCycleTest) return out;
+  activeCycleTest.listening.items.forEach(i => { out.listening[i.id] = document.getElementById(`t-listen-${i.id}`)?.value || ''; });
+  activeCycleTest.vocabGrammar.matching.forEach(m => { out.matching[m.id] = document.getElementById(`t-match-${m.id}`)?.value || ''; });
+  activeCycleTest.vocabGrammar.choices.forEach(c => {
+    const sel = document.querySelector(`input[name="t-choice-${c.id}"]:checked`);
+    out.choices[c.id] = sel ? sel.value : '';
+  });
+  activeCycleTest.reading.notes.forEach(n => { out.notes[n.id] = (document.getElementById(`t-note-${n.id}`)?.value || '').trim(); });
+  activeCycleTest.reading.tf.forEach(q => {
+    const sel = document.querySelector(`input[name="t-tf-${q.id}"]:checked`);
+    out.tf[q.id] = sel ? sel.value : '';
+  });
+  activeCycleTest.writing.prompts.forEach(p => { out.writing[p.id] = (document.getElementById(`t-write-${p.id}`)?.value || '').trim(); });
+  return out;
+}
+
+function autoGradeCycleTest(cycle, answers) {
+  let lScore = 0, vgScore = 0, rScore = 0;
+  cycle.listening.items.forEach(i => {
+    if ((answers.listening[i.id] || '').trim().toLowerCase() === i.ans.toLowerCase()) lScore += 4;
+  });
+  cycle.vocabGrammar.matching.forEach(m => {
+    if ((answers.matching[m.id] || '').trim().toLowerCase() === m.ans.toLowerCase()) vgScore += 2;
+  });
+  cycle.vocabGrammar.choices.forEach(c => {
+    if ((answers.choices[c.id] || '').trim().toLowerCase() === c.ans.toLowerCase()) vgScore += 2;
+  });
+  cycle.reading.notes.forEach(n => {
+    if ((answers.notes[n.id] || '').trim().toLowerCase() === n.ans.toLowerCase()) rScore += 4;
+  });
+  cycle.reading.tf.forEach(q => {
+    if ((answers.tf[q.id] || '').trim().toLowerCase() === q.ans.toLowerCase()) rScore += 4;
+  });
+  return { lScore, vgScore, rScore };
+}
+
+function buildAutoDraftFeedback(scores) {
+  const lines = [];
+  if (scores.lScore >= 16) lines.push('• Listening: Nghe tốt các từ khóa cơ bản.');
+  else lines.push('• Listening: Cần nghe lại chậm và chú ý từ khóa chính khi điền thông tin.');
+  if (scores.vgScore >= 16) lines.push('• Vocab & Grammar: Nhớ tốt từ vựng Units 1–7 và dùng đúng mẫu câu cơ bản.');
+  else lines.push('• Vocab & Grammar: Cần ôn lại từ vựng và cấu trúc trọng tâm của Cycle 1.');
+  if (scores.rScore >= 16) lines.push('• Reading: Đọc hiểu tốt, xác định thông tin chính xác.');
+  else lines.push('• Reading: Cần đọc kỹ lại đoạn văn chứa chi tiết trang phục, tính cách.');
+  lines.push('• Writing & Speaking: (Giáo viên bổ sung nhận xét sau khi xem bài viết và nghe ghi âm)');
+  return lines.join('\n');
+}
+
+async function submitCycleTest(isAuto = false) {
+  if (!activeCycleTest) return;
+  if (testSpeakingRecorder && testSpeakingRecorder.state === 'recording') {
+    try { testSpeakingRecorder.stop(); } catch (e) {}
+  }
+  const answers = collectTestAnswers();
+  if (!isAuto) {
+    const recCount = Object.keys(testSpeakingAudios).length;
+    if (!confirm(`Xác nhận nộp bài ${activeCycleTest.title}?\n• Số câu Speaking đã ghi âm: ${recCount}/${activeCycleTest.speaking.questions.length}\n(Sau khi nộp không thể làm lại lượt này).`)) {
+      return;
+    }
+  }
+
+  testIsActive = false;
+  clearInterval(testTimerInterval);
+  const submitBtn = document.getElementById('btn-submit-cycle-test');
+  if (submitBtn) { submitBtn.disabled = true; submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang lưu bài & Folder Drive...'; }
+
+  try {
+    const scores = autoGradeCycleTest(activeCycleTest, answers);
+    const durationUsedSec = Math.max(1, Math.round((Date.now() - testStartTimestamp) / 1000));
+    const draftFeedback = buildAutoDraftFeedback(scores);
+    const payload = {
+      action: 'submitTest',
+      id: 'test_' + Date.now(),
+      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      cycleId: activeCycleTest.id,
+      cycleTitle: activeCycleTest.title,
+      studentUsername: currentUser ? (currentUser.username || '') : '',
+      studentName: currentUser ? currentUser.name : 'Ẩn danh',
+      className: currentUser ? currentUser.className : 'Chưa phân lớp',
+      durationUsedSec,
+      tabViolations: testTabViolations,
+      listeningScore: scores.lScore,
+      vocabGrammarScore: scores.vgScore,
+      readingScore: scores.rScore,
+      answers,
+      speakingAudios: testSpeakingAudios,
+      draftFeedback
+    };
+
+    const url = getCloudUrl();
+    const res = await syncToGoogleCloud(payload, url);
+    if (!res.ok) {
+      // Fallback gửi lại không kèm audio để giáo viên vẫn nhận được điểm & bài viết
+      const { speakingAudios, ...noAudioPayload } = payload;
+      await syncToGoogleCloud(noAudioPayload, url);
+      alert('⚠️ Đã nộp điểm và bài viết thành công (file thu âm nặng nên chưa tải đủ). Giáo viên sẽ kiểm tra sớm!');
+    } else {
+      alert(`✅ Đã nộp bài ${activeCycleTest.title} thành công!\n• Điểm tự chấm: Listening ${scores.lScore}/20 | Vocab & Grammar ${scores.vgScore}/20 | Reading ${scores.rScore}/20.\n• Bài nói đã lưu vào Folder Google Drive riêng của bạn.\n• Kết quả tổng & nhận xét sẽ hiển thị trong mục "Hồ sơ & Feedback" sau khi Mr. Henry duyệt.`);
+    }
+    try { localStorage.removeItem(getTestDraftKey(activeCycleTest.id)); } catch (e) {}
+    if (document.fullscreenElement && document.exitFullscreen) { document.exitFullscreen().catch(() => {}); }
+    activeCycleTest = null;
+    await fetchStudentTests(true);
+    navigate('profile');
+  } finally {
+    if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> Nộp bài Test 30 phút'; }
+  }
+}
+
+async function fetchStudentTests(silent = true) {
+  const url = getCloudUrl();
+  if (!url || !studentSession || !studentSession.username) return;
+  const res = await syncToGoogleCloud({
+    action: 'studentGetTests',
+    username: studentSession.username,
+    password: studentSession.password
+  }, url);
+  if (res.ok && res.data && res.data.status === 'success') {
+    studentTestsDB = Array.isArray(res.data.tests) ? res.data.tests : [];
+    renderStudentTestsList();
+    if (currentView === 'tests') renderCyclesRoadmap();
+  } else if (!silent) {
+    alert('Không thể tải kết quả Test.');
+  }
+}
+
+function renderStudentTestsList() {
+  const box = document.getElementById('profile-tests-list');
+  if (!box) return;
+  if (!studentTestsDB.length) {
+    box.innerHTML = `<div class="text-center py-6 text-slate-400 text-xs">Bạn chưa nộp bài Test lộ trình nào.</div>`;
+    return;
+  }
+  box.innerHTML = studentTestsDB.map(t => {
+    const approved = t.status === 'Approved';
+    return `
+      <div class="p-4 rounded-2xl border ${approved ? 'border-emerald-200 bg-emerald-50/40' : 'border-amber-200 bg-amber-50/30'} space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-0.5 rounded-lg bg-red-100 text-red-700 text-xs font-extrabold">${t.cycleTitle}</span>
+            <span class="text-xs font-bold text-slate-700">L: ${t.listeningScore}/20 • V&amp;G: ${t.vocabGrammarScore}/20 • R: ${t.readingScore}/20</span>
+            ${approved ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-xs font-extrabold">Tổng: ${t.totalScore}/100</span>` : `<span class="px-2 py-0.5 rounded-lg bg-amber-200 text-amber-900 text-[11px] font-bold">Chờ giáo viên duyệt</span>`}
+          </div>
+          <span class="text-[11px] text-slate-400 font-mono">${t.timestamp || ''}</span>
+        </div>
+        ${approved ? `
+          <div class="pt-2 border-t border-emerald-200/70 text-xs space-y-1">
+            <div class="font-bold text-emerald-900">Writing: ${t.writingScore}/10 • Speaking: ${t.speakingScore}/30</div>
+            <div class="whitespace-pre-line text-slate-800 bg-white/80 p-3 rounded-xl border border-emerald-200">${t.teacherFeedback || 'Làm bài rất tốt!'}</div>
+          </div>
+        ` : `<div class="text-xs text-slate-500">Mr. Henry đang chấm phần Writing &amp; Speaking trước khi gửi nhận xét đầy đủ.</div>`}
+      </div>
+    `;
+  }).join('');
+}
+
+async function loadTeacherTests(silent = false) {
+  const tbody = document.getElementById('teacher-tests-tbody');
+  if (!tbody || !teacherSession) return;
+  tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang tải bài Test...</td></tr>`;
+  const res = await syncToGoogleCloud({
+    action: 'teacherGetTests',
+    teacherUser: teacherSession.username,
+    teacherPass: teacherSession.password
+  }, getCloudUrl());
+
+  if (!res.ok || !res.data || res.data.status !== 'success') {
+    tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-rose-500">Lỗi tải bài Test: ${(res.data && res.data.message) || res.error || 'Chưa xác thực'}</td></tr>`;
+    return;
+  }
+  teacherTestsDB = Array.isArray(res.data.tests) ? res.data.tests : [];
+  if (!teacherTestsDB.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">Chưa có bài Test nào được nộp.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = teacherTestsDB.map(t => {
+    const mins = Math.floor((t.durationUsedSec || 0) / 60);
+    const secs = (t.durationUsedSec || 0) % 60;
+    const isAppr = t.status === 'Approved';
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="p-3">
+          <div class="font-extrabold text-slate-900">${t.studentName}</div>
+          <div class="text-[11px] text-slate-500">${t.className} ${t.studentUsername ? '• @' + t.studentUsername : ''}</div>
+        </td>
+        <td class="p-3 font-bold text-indigo-700">${t.cycleTitle}<div class="text-[10px] font-mono text-slate-400">${t.timestamp}</div></td>
+        <td class="p-3">${mins}p${secs}s<div class="text-[11px] ${t.tabViolations > 0 ? 'text-rose-600 font-extrabold' : 'text-emerald-600'}">Rời tab: ${t.tabViolations} lần</div></td>
+        <td class="p-3 font-bold">${t.listeningScore} / ${t.vocabGrammarScore} / ${t.readingScore}</td>
+        <td class="p-3">${t.studentFolderUrl ? `<a href="${t.studentFolderUrl}" target="_blank" class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-bold hover:bg-blue-100"><i class="fa-brands fa-google-drive mr-1"></i> Mở Folder</a>` : '—'}</td>
+        <td class="p-3">${isAppr ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-extrabold">Đã duyệt (${t.totalScore}/100)</span>` : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Chờ duyệt</span>`}</td>
+        <td class="p-3 text-right">
+          <button onclick="openTestGradingModal('${t.id}')" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">Chấm &amp; Duyệt</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+  if (!silent) alert(`✅ Đã tải ${teacherTestsDB.length} bài Test!`);
+}
+
+function openTestGradingModal(testId) {
+  const t = teacherTestsDB.find(x => x.id === testId);
+  if (!t) return;
+  currentGradingTest = t;
+  const cycle = (window.A1_CYCLES_DATA || [])[0];
+  document.getElementById('tgm-title').innerText = `Chấm bài: ${t.studentName} — ${t.cycleTitle}`;
+  document.getElementById('tgm-subtitle').innerText = `Lớp: ${t.className} • Điểm tự chấm: L ${t.listeningScore}/20 | V&G ${t.vocabGrammarScore}/20 | R ${t.readingScore}/20 • Rời tab: ${t.tabViolations} lần`;
+  document.getElementById('tgm-writing-score').value = t.writingScore !== null ? t.writingScore : 0;
+  document.getElementById('tgm-speaking-score').value = t.speakingScore !== null ? t.speakingScore : 0;
+  document.getElementById('tgm-feedback-text').value = t.teacherFeedback || '';
+
+  const ans = t.answers || {};
+  const spLinks = t.speakingDriveLinks || {};
+  document.getElementById('tgm-details').innerHTML = `
+    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+      <div class="font-extrabold text-slate-800">Bài viết (Writing):</div>
+      ${(cycle.writing.prompts || []).map((p, i) => `<div><strong>${i + 1}. ${p.q}</strong><div class="text-indigo-800 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 mt-0.5">${(ans.writing && ans.writing[p.id]) || '(Bỏ trống)'}</div></div>`).join('')}
+    </div>
+    <div class="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200 space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="font-extrabold text-amber-900">File ghi âm Speaking trên Google Drive:</span>
+        ${t.studentFolderUrl ? `<a href="${t.studentFolderUrl}" target="_blank" class="text-blue-700 font-bold underline"><i class="fa-brands fa-google-drive mr-1"></i>Mở toàn bộ Folder học viên</a>` : ''}
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        ${(cycle.speaking.questions || []).map(q => {
+          const url = spLinks[q.id];
+          return `<div class="p-2 rounded-lg bg-white border border-amber-200 flex items-center justify-between gap-2">
+            <span class="truncate"><strong>Q${q.id}.</strong> ${q.q}</span>
+            ${url ? `<a href="${url}" target="_blank" class="px-2.5 py-1 rounded bg-indigo-600 text-white font-bold shrink-0">Nghe</a>` : `<span class="text-slate-400 shrink-0">Chưa có</span>`}
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
+
+  const tpl = cycle.quickFeedbackTemplates || {};
+  const labelMap = { listening: 'Listening', vocabGrammar: 'Vocab & Grammar', reading: 'Reading', writing: 'Writing', speaking: 'Speaking' };
+  document.getElementById('tgm-quick-templates').innerHTML = Object.keys(labelMap).map(k => `
+    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+      <div class="font-extrabold text-slate-800">${labelMap[k]}</div>
+      ${(tpl[k] || []).map(sentence => `
+        <label class="flex items-start gap-2 cursor-pointer text-[11px] text-slate-700 hover:text-indigo-700">
+          <input type="checkbox" onchange="toggleQuickFeedbackSentence('${labelMap[k]}', this.checked, this.dataset.txt)" data-txt="${sentence.replace(/"/g, '&quot;')}" class="mt-0.5">
+          <span>${sentence}</span>
+        </label>
+      `).join('')}
+    </div>
+  `).join('');
+
+  document.getElementById('test-grading-modal').classList.remove('hidden');
+}
+
+function toggleQuickFeedbackSentence(skillLabel, checked, text) {
+  const box = document.getElementById('tgm-feedback-text');
+  if (!box) return;
+  const line = `• ${skillLabel}: ${text}`;
+  if (checked) {
+    if (!box.value.includes(text)) {
+      box.value = (box.value.trim() ? box.value.trim() + '\n' : '') + line;
+    }
+  } else {
+    box.value = box.value.split('\n').filter(l => !l.includes(text)).join('\n');
+  }
+}
+
+function generateDraftTestFeedback() {
+  if (!currentGradingTest) return;
+  document.getElementById('tgm-feedback-text').value = buildAutoDraftFeedback({
+    lScore: currentGradingTest.listeningScore,
+    vgScore: currentGradingTest.vocabGrammarScore,
+    rScore: currentGradingTest.readingScore
+  });
+}
+
+function closeTestGradingModal() {
+  document.getElementById('test-grading-modal').classList.add('hidden');
+}
+
+async function saveTestFeedback(approvalStatus) {
+  if (!currentGradingTest || !teacherSession) return;
+  const writingScore = parseFloat(document.getElementById('tgm-writing-score').value) || 0;
+  const speakingScore = parseFloat(document.getElementById('tgm-speaking-score').value) || 0;
+  const teacherFeedback = document.getElementById('tgm-feedback-text').value.trim();
+
+  const res = await syncToGoogleCloud({
+    action: 'saveTestFeedback',
+    teacherUser: teacherSession.username,
+    teacherPass: teacherSession.password,
+    id: currentGradingTest.id,
+    writingScore,
+    speakingScore,
+    teacherFeedback,
+    approvalStatus
+  }, getCloudUrl());
+
+  if (!res.ok || !res.data || res.data.status !== 'success') {
+    alert('⚠️ Lỗi lưu feedback: ' + ((res.data && res.data.message) || res.error || 'Không xác định'));
+    return;
+  }
+  closeTestGradingModal();
+  await loadTeacherTests(true);
+  alert(approvalStatus === 'Approved'
+    ? `✅ Đã duyệt & gửi kết quả (${res.data.totalScore}/100) cho học viên!`
+    : `💾 Đã lưu nháp (${res.data.totalScore}/100) — chưa gửi cho học viên.`);
 }
