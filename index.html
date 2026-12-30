@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>A1 English Communication - Learning & Speaking Portal</title>
+  <title>Learn English with Mr Henry — Daily Reviews Refine Your Skills</title>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Font Awesome Icons -->
@@ -129,9 +129,9 @@
 
   <!-- TOP NAVBAR -->
   <header class="bg-[#fffdf9]/95 backdrop-blur border-b-2 border-red-200/80 sticky top-0 z-50 shadow-sm">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-      <div class="flex items-center space-x-3 cursor-pointer" onclick="navigate('home')">
-        <div class="relative w-10 h-10 rounded-xl bg-gradient-to-tr from-green-800 via-green-700 to-red-700 flex items-center justify-center text-white font-bold text-lg shadow-md shadow-red-900/20">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center space-x-2.5 sm:space-x-3 cursor-pointer min-w-0" onclick="navigate('home')">
+        <div class="relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-green-800 via-green-700 to-red-700 flex items-center justify-center text-white font-bold text-base sm:text-lg shadow-md shadow-red-900/20 shrink-0">
           <i class="fa-solid fa-microphone-lines"></i>
           <!-- Santa Hat SVG on Logo -->
           <svg class="w-6 h-6 absolute -top-3 -left-2 -rotate-12 pointer-events-none drop-shadow-sm" viewBox="0 0 64 64" fill="none" aria-hidden="true">
@@ -140,54 +140,54 @@
             <circle cx="53" cy="25" r="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
           </svg>
         </div>
-        <div>
-          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">A1 Communication Portal <span class="text-red-600 text-sm" title="Merry Christmas!">🎄</span></h1>
-          <p class="text-xs text-slate-500 hidden sm:block">Speak Now 1 &amp; English Vocab in Use</p>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-lg font-extrabold text-slate-900 leading-tight truncate">Learn English with Mr Henry <span class="text-red-600 text-xs sm:text-sm" title="Merry Christmas!">🎄</span></h1>
+          <p class="text-[10px] sm:text-xs text-slate-500 font-medium truncate">Daily Reviews Refine Your Skills</p>
         </div>
       </div>
 
       <!-- Navigation & User Status -->
-      <div class="flex items-center space-x-2 sm:space-x-3">
+      <div class="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
         <!-- Toggle Christmas Snow -->
         <button onclick="toggleChristmasSnow()" id="btn-snow-toggle" class="w-8 h-8 rounded-full bg-red-50 hover:bg-red-100 border border-red-200 text-sky-600 flex items-center justify-center text-xs transition shrink-0" title="Bật/Tắt hiệu ứng tuyết rơi">
           <i class="fa-regular fa-snowflake"></i>
         </button>
 
         <!-- Progress Tests Button -->
-        <button onclick="navigate('tests')" id="nav-tests-btn" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition shrink-0" title="Ôn tập & Kiểm tra lộ trình 30 phút">
+        <button onclick="navigate('tests')" id="nav-tests-btn" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 transition shrink-0 whitespace-nowrap" title="Ôn tập & Kiểm tra lộ trình 30 phút">
           <i class="fa-solid fa-clipboard-check text-amber-600"></i>
           <span>Test lộ trình</span>
         </button>
 
         <!-- Gamification XP & Streak Pill -->
-        <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-800 shadow-sm">
+        <div class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-xs font-extrabold text-amber-800 shadow-sm whitespace-nowrap shrink-0">
           <span class="flex items-center gap-1 text-amber-600"><i class="fa-solid fa-bolt"></i> <span id="nav-xp">0</span> XP</span>
           <span class="text-amber-300">|</span>
           <span class="flex items-center gap-1 text-orange-600"><i class="fa-solid fa-fire"></i> <span id="nav-streak">1</span> ngày</span>
         </div>
 
         <!-- Microphone Permanent Permission Badge / Button -->
-        <button onclick="requestMicrophoneOnce()" id="mic-perm-status" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer" title="Kiểm tra & Cấp quyền Micro 1 lần cho toàn bộ buổi học">
+        <button onclick="requestMicrophoneOnce()" id="mic-perm-status" class="flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer shrink-0 whitespace-nowrap" title="Kiểm tra & Cấp quyền Micro 1 lần cho toàn bộ buổi học">
           <i id="mic-perm-icon" class="fa-solid fa-microphone text-emerald-600"></i>
-          <span id="mic-perm-text">Micro: Đang kiểm tra...</span>
+          <span id="mic-perm-text" class="hidden md:inline">Micro: Đang kiểm tra...</span>
         </button>
 
-        <div id="student-badge" class="hidden items-center space-x-2 bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-full text-xs font-bold border border-emerald-200">
+        <div id="student-badge" class="hidden items-center space-x-1.5 bg-emerald-50 text-emerald-700 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-bold border border-emerald-200 shrink-0 whitespace-nowrap">
           <button onclick="navigate('profile')" class="flex items-center space-x-1.5 hover:text-emerald-900 transition" title="Xem Hồ sơ & Feedback từ Giáo viên">
             <i class="fa-solid fa-user-check"></i>
-            <span id="student-name-display">Học viên</span>
+            <span id="student-name-display" class="hidden sm:inline max-w-[130px] truncate">Học viên</span>
           </button>
-          <button onclick="navigate('profile')" title="Hồ sơ & Feedback" class="px-2 py-0.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 text-[10px] font-extrabold transition flex items-center gap-1">
+          <button onclick="navigate('profile')" title="Hồ sơ & Feedback" class="hidden sm:flex px-2 py-0.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 text-[10px] font-extrabold transition items-center gap-1">
             <i class="fa-solid fa-star text-amber-500"></i> Feedback
           </button>
-          <button onclick="logoutStudent()" title="Đăng xuất tài khoản học viên" class="text-slate-400 hover:text-red-500 ml-1">
+          <button onclick="logoutStudent()" title="Đăng xuất tài khoản học viên" class="text-slate-400 hover:text-red-500 ml-0.5">
             <i class="fa-solid fa-arrow-right-from-bracket"></i>
           </button>
         </div>
 
-        <button onclick="toggleViewMode()" id="toggle-view-btn" class="btn-3d flex items-center space-x-2 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border-b-2 border-slate-300 transition">
+        <button onclick="toggleViewMode()" id="toggle-view-btn" class="btn-3d flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border-b-2 border-slate-300 transition shrink-0 whitespace-nowrap" title="Giao diện Giáo viên">
           <i class="fa-solid fa-chalkboard-user text-emerald-600"></i>
-          <span id="view-mode-text">Giao diện Giáo viên</span>
+          <span id="view-mode-text" class="hidden sm:inline">Giao diện Giáo viên</span>
         </button>
       </div>
     </div>
@@ -229,17 +229,17 @@
         <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div class="max-w-xl">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-amber-400 text-slate-950 shadow-sm mb-3">
-              <span>🎄</span> Merry Christmas • Hành trình chinh phục Tiếng Anh A1
+              <span>🎄</span> Let's Start Your English Journey Now
             </span>
-            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Khóa học Tiếng Anh Giao Tiếp A1</h2>
+            <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">How to Learn Using the Platform</h2>
             <p class="text-sm sm:text-base text-amber-50/95 mt-2 leading-relaxed">
-              Chinh phục từng trạm từ vựng chủ động, phát âm chuẩn IPA, sóng âm luyện nói trực tiếp và đóng vai hội thoại 2 chiều!
+              Chọn 1 Unit bên dưới và đi theo 4 bước ngắn gọn: <strong>(1) Nghe &amp; luyện đọc từ vựng (IPA)</strong> → <strong>(2) Làm 2 bài tập thực hành</strong> → <strong>(3) Luyện mẫu câu giao tiếp</strong> → <strong>(4) Thu âm trả lời &amp; Role-Play 2 chiều rồi bấm Nộp bài</strong> để Mr. Henry gửi Feedback.
             </p>
             <div class="mt-5 flex flex-wrap gap-3">
               <button onclick="quickStartUnit(1)" class="btn-3d px-5 py-3 bg-amber-400 hover:bg-amber-300 text-slate-900 border-b-4 border-amber-600 rounded-2xl font-extrabold text-sm shadow-lg transition flex items-center gap-2">
                 <i class="fa-solid fa-play"></i> Bắt đầu từ Unit 1 (Personal Info)
               </button>
-              <button onclick="quickStartUnit(4)" class="btn-3d px-5 py-3 bg-white/15 hover:bg-white/25 text-white border border-amber-200/40 rounded-2xl font-extrabold text-sm transition flex items-center gap-2">
+              <button onclick="quickStartUnit(4)" class="btn-3d px-5 py-3 bg-white/25 hover:bg-white/35 text-white border border-amber-200/60 border-b-4 border-white/20 rounded-2xl font-extrabold text-sm shadow-md transition flex items-center gap-2">
                 <i class="fa-solid fa-gift text-amber-300"></i> Mở nhanh Unit 4 (Personality)
               </button>
               <button onclick="navigate('tests')" class="btn-3d px-5 py-3 bg-red-600/90 hover:bg-red-600 text-white border border-amber-300/60 border-b-4 border-red-900 rounded-2xl font-extrabold text-sm shadow-lg transition flex items-center gap-2">
