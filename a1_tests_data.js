@@ -61,10 +61,74 @@ window.A1_CYCLES_DATA = [
       }
     ],
 
+    // === BÀI HỌC REVIEW 4 TRẠM (TRƯỚC KHI MỞ KHÓA TEST 30 PHÚT >= 70%) ===
+    reviewLesson: {
+      unlockThreshold: 70,
+      trickyVocab: [
+        { word: "hometown", unit: "U1", ipa: "/ˈhəʊmtaʊn/", vn: "quê quán", tip: "Đọc rõ âm đôi /əʊ/ – /aʊ/ và khép môi ở /m/" },
+        { word: "student", unit: "U1", ipa: "/ˈstjuːdənt/", vn: "học sinh, sinh viên", tip: "Bật cụm /st/ đầu và âm cuối /t/" },
+        { word: "thank you", unit: "U2", ipa: "/ˈθæŋk juː/", vn: "cảm ơn bạn", tip: "Đặt lưỡi giữa 2 răng cho âm /θ/" },
+        { word: "brother", unit: "U3", ipa: "/ˈbrʌðər/", vn: "anh/em trai", tip: "Âm /ð/ rung cổ họng, không đọc thành /d/" },
+        { word: "daughter", unit: "U3", ipa: "/ˈdɔːtər/", vn: "con gái", tip: "Chữ 'gh' câm — đọc /ˈdɔːtər/" },
+        { word: "hardworking", unit: "U4", ipa: "/ˌhɑːrdˈwɜːrkɪŋ/", vn: "chăm chỉ", tip: "Trọng âm chính rơi vào 'WOR-king'" },
+        { word: "patient", unit: "U4", ipa: "/ˈpeɪʃənt/", vn: "kiên nhẫn", tip: "Chữ 'ti' đọc là /ʃ/, bật âm cuối /t/" },
+        { word: "calm", unit: "U4", ipa: "/kɑːm/", vn: "bình tĩnh", tip: "Chữ 'l' câm — KHÔNG đọc /kɑːlm/" },
+        { word: "clothes", unit: "U5", ipa: "/kləʊðz/", vn: "quần áo", tip: "Chú ý âm cuối /ðz/ rất dễ nuốt" },
+        { word: "shirt", unit: "U5", ipa: "/ʃɜːt/", vn: "áo sơ mi", tip: "Âm /ʃ/ chu môi (khác với 'skirt' /s/)" },
+        { word: "guitar", unit: "U6", ipa: "/ɡɪˈtɑː/", vn: "đàn guitar", tip: "Trọng âm rơi vào âm thứ 2: gi-'TAR" },
+        { word: "favorite", unit: "U7", ipa: "/ˈfeɪvərɪt/", vn: "yêu thích nhất", tip: "Trọng âm 1: 'FA-vo-rite, bật /t/" }
+      ],
+      vocabPractice: {
+        oddOneOut: [
+          { id: "ro1", options: ["mother", "uncle", "sister", "jacket"], ans: "jacket", explain: "'jacket' là quần áo (U5), 3 từ còn lại là gia đình (U3)." },
+          { id: "ro2", options: ["shirt", "jeans", "guitar", "shoes"], ans: "guitar", explain: "'guitar' là nhạc cụ (U6), 3 từ còn lại là trang phục (U5)." },
+          { id: "ro3", options: ["kind", "patient", "calm", "piano"], ans: "piano", explain: "'piano' là nhạc cụ (U6), 3 từ còn lại là tính cách (U4)." },
+          { id: "ro4", options: ["singer", "band", "song", "hometown"], ans: "hometown", explain: "'hometown' là quê quán (U1), 3 từ còn lại thuộc chủ đề âm nhạc (U6)." }
+        ],
+        wordBank: ["calm", "clothes", "guitar", "hometown"],
+        gapFill: [
+          { id: "rg1", text: "My _______ is Da Nang.", ans: "hometown", explain: "hometown = quê quán (U1)." },
+          { id: "rg2", text: "She never gets angry. She is very _______.", ans: "calm", explain: "calm = bình tĩnh (U4)." },
+          { id: "rg3", text: "He is wearing nice _______ today.", ans: "clothes", explain: "clothes = quần áo (U5)." },
+          { id: "rg4", text: "I can play the _______ in my free time.", ans: "guitar", explain: "play the guitar = chơi đàn guitar (U6)." }
+        ]
+      },
+      listeningPatterns: {
+        audioFile: "audio/tests/c1_review_listening.wav",
+        scriptLines: [
+          { speaker: "A", text: "Hello! Nice to meet you. Where are you from?" },
+          { speaker: "B", text: "Hi Anna! I am from Hanoi. I am a teacher." },
+          { speaker: "A", text: "Oh, nice! What is your brother like?" },
+          { speaker: "B", text: "He is very funny and confident, but sometimes he is a bit quiet." },
+          { speaker: "A", text: "I see! Do you like music?" },
+          { speaker: "B", text: "Yes! I love classical music, and I play the piano. Oh, and my favorite movie is a comedy!" }
+        ],
+        listeningQuestions: [
+          { id: "rl1", q: "1. What is Ben's job?", options: ["teacher", "student"], ans: "teacher" },
+          { id: "rl2", q: "2. Ben's brother is funny and:", options: ["confident", "shy"], ans: "confident" },
+          { id: "rl3", q: "3. What music does Ben love?", options: ["classical", "pop"], ans: "classical" }
+        ],
+        patternPrompts: [
+          { id: "rp1", q: "1. A: Where are you from? → B: I _______ from Hanoi.", options: ["am", "is"], ans: "am" },
+          { id: "rp2", q: "2. A: _______ is your sister like? → B: She is kind and patient.", options: ["What", "Who"], ans: "What" },
+          { id: "rp3", q: "3. A: What are you wearing? → B: I am _______ a white T-shirt.", options: ["wearing", "wear"], ans: "wearing" }
+        ]
+      },
+      speakingReflex: [
+        { id: 1, topic: "U1 Personal Info", q: "Where are you from and what is your job?" },
+        { id: 2, topic: "U2 Small Talk", q: "How are you today?" },
+        { id: 3, topic: "U3 Family", q: "How many people are there in your family?" },
+        { id: 4, topic: "U4 Personality", q: "What is your best friend like?" },
+        { id: 5, topic: "U5 Clothes", q: "What are you wearing right now?" },
+        { id: 6, topic: "U6–7 Music & Hobby", q: "What music do you like and what is your hobby?" }
+      ]
+    },
+
     // === ĐỀ KIỂM TRA 30 PHÚT (5 PHẦN) ===
     listening: {
       maxScore: 20,
       maxPlays: 2,
+      audioFile: "audio/tests/c1_listening.wav",
       title: "Part 1: Listening — Nghe và điền vào Thẻ Thông Tin",
       instruction: "Bấm nút Nghe hội thoại (tối đa 2 lần). Chọn hoặc điền đúng từ từ Ngân hàng từ (Word Bank) vào 5 ô trống.",
       wordBank: ["Da Nang", "student", "four", "white shirt", "pop", "friendly"],
@@ -211,6 +275,7 @@ window.A1_CYCLES_DATA = [
     ],
     listening: {
       maxScore: 20, maxPlays: 2,
+      audioFile: "audio/tests/c2_listening.wav",
       title: "Part 1: Listening — Nghe hội thoại (~35 giây)",
       instruction: "Nghe cuộc hội thoại giữa Lan và Nam (tối đa 2 lần). Chọn đáp án đúng và điền giờ nghe được.",
       scriptLines: [
@@ -313,6 +378,7 @@ window.A1_CYCLES_DATA = [
     ],
     listening: {
       maxScore: 20, maxPlays: 2,
+      audioFile: "audio/tests/c3_listening.wav",
       title: "Part 1: Listening — Nghe hội thoại & Chọn True / False (~38 giây)",
       instruction: "Nghe hội thoại giữa Minh và Mai (tối đa 2 lần) rồi chọn True (Đúng) hoặc False (Sai).",
       scriptLines: [
@@ -411,6 +477,7 @@ window.A1_CYCLES_DATA = [
     ],
     listening: {
       maxScore: 20, maxPlays: 2,
+      audioFile: "audio/tests/c4_listening.wav",
       title: "Part 1: Listening — Điền bảng thông tin mua sắm (~40 giây)",
       instruction: "Nghe hội thoại giữa Tuấn và nhân viên cửa hàng (tối đa 2 lần) rồi chọn từ đúng trong Word Bank.",
       wordBank: ["20", "cheap", "light", "clean", "once a month", "expensive"],
@@ -510,6 +577,7 @@ window.A1_CYCLES_DATA = [
     ],
     listening: {
       maxScore: 20, maxPlays: 2,
+      audioFile: "audio/tests/c5_listening.wav",
       title: "Part 1: Listening — Nối bữa ăn & Yes/No (~42 giây)",
       instruction: "Nghe hội thoại giữa Hoa và Minh (tối đa 2 lần) rồi hoàn thành 5 câu.",
       scriptLines: [
@@ -608,6 +676,7 @@ window.A1_CYCLES_DATA = [
     ],
     listening: {
       maxScore: 20, maxPlays: 2,
+      audioFile: "audio/tests/c6_listening.wav",
       title: "Part 1: Listening — Sắp xếp thứ tự sự kiện 1→4 & Điền từ (~44 giây)",
       instruction: "Nghe hội thoại giữa Mai và Minh (tối đa 2 lần) rồi đánh số thứ tự xảy ra 1 → 4.",
       scriptLines: [
