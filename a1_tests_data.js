@@ -108,6 +108,12 @@ window.A1_CYCLES_DATA = [
           { id: "rl2", q: "2. Ben's brother is funny and:", options: ["confident", "shy"], ans: "confident" },
           { id: "rl3", q: "3. What music does Ben love?", options: ["classical", "pop"], ans: "classical" }
         ],
+        miniDictation: [
+          { id: "rd1", before: "1. I am a", after: ".", ans: "teacher", hint: "U1 — nghề nghiệp" },
+          { id: "rd2", before: "2. He is very funny and", after: ".", ans: "confident", hint: "U4 — tự tin" },
+          { id: "rd3", before: "3. Sometimes he is a bit", after: ".", ans: "quiet", hint: "U4 — trầm lặng" },
+          { id: "rd4", before: "4. I play the", after: ".", ans: "piano", hint: "U6 — nhạc cụ" }
+        ],
         patternPrompts: [
           { id: "rp1", q: "1. A: Where are you from? → B: I _______ from Hanoi.", options: ["am", "is"], ans: "am" },
           { id: "rp2", q: "2. A: _______ is your sister like? → B: She is kind and patient.", options: ["What", "Who"], ans: "What" },

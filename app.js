@@ -5003,7 +5003,22 @@ function updateReviewProgressUI() {
   }
 }
 
+function stopReviewAudio() {
+  if (reviewAudioEl) {
+    try { reviewAudioEl.pause(); reviewAudioEl.currentTime = 0; } catch (e) {}
+  }
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  const pBtn = document.getElementById('btn-rev-pause');
+  if (pBtn) pBtn.innerHTML = `<i class="fa-solid fa-pause mr-1"></i> Tạm dừng`;
+}
+
 function switchReviewStation(num) {
+  // Tự động dừng audio Trạm 3 khi học viên chuyển sang trạm khác (nhất là Trạm 4)
+  if (num !== 3) {
+    stopReviewAudio();
+  }
   for (let i = 1; i <= 4; i++) {
     const pane = document.getElementById(`rev-st-${i}`);
     const tab = document.getElementById(`rev-tab-${i}`);
@@ -5029,20 +5044,59 @@ function speakReviewWord(word) {
   window.speechSynthesis.speak(u);
 }
 
-function playReviewListening() {
+function playReviewListening(rate = 1.0) {
   if (!activeReviewCycle || !activeReviewCycle.reviewLesson) return;
   const lp = activeReviewCycle.reviewLesson.listeningPatterns;
+  const pBtn = document.getElementById('btn-rev-pause');
   if (lp.audioFile) {
-    if (reviewAudioEl) { try { reviewAudioEl.pause(); reviewAudioEl.currentTime = 0; } catch (e) {} }
-    reviewAudioEl = new Audio(lp.audioFile);
+    if (!reviewAudioEl || reviewAudioEl.dataset.src !== lp.audioFile) {
+      stopReviewAudio();
+      reviewAudioEl = new Audio(lp.audioFile);
+      reviewAudioEl.dataset.src = lp.audioFile;
+      reviewAudioEl.onended = () => {
+        if (pBtn) pBtn.innerHTML = `<i class="fa-solid fa-pause mr-1"></i> Tạm dừng`;
+      };
+    } else {
+      try { reviewAudioEl.currentTime = 0; } catch (e) {}
+    }
+    reviewAudioEl.playbackRate = rate;
+    if (pBtn) pBtn.innerHTML = `<i class="fa-solid fa-pause mr-1"></i> Tạm dừng`;
     reviewAudioEl.play().catch(() => {
       if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(lp.scriptLines.map(l => l.text).join(' '));
-        u.lang = 'en-US'; u.rate = 0.8; window.speechSynthesis.speak(u);
+        u.lang = 'en-US'; u.rate = rate === 0.8 ? 0.68 : 0.82; window.speechSynthesis.speak(u);
       }
     });
   }
+}
+
+function togglePauseReviewListening() {
+  const pBtn = document.getElementById('btn-rev-pause');
+  if (reviewAudioEl && !reviewAudioEl.ended) {
+    if (reviewAudioEl.paused) {
+      reviewAudioEl.play().catch(() => {});
+      if (pBtn) pBtn.innerHTML = `<i class="fa-solid fa-pause mr-1"></i> Tạm dừng`;
+    } else {
+      reviewAudioEl.pause();
+      if (pBtn) pBtn.innerHTML = `<i class="fa-solid fa-play mr-1"></i> Tiếp tục`;
+    }
+    return;
+  }
+  if ('speechSynthesis' in window) {
+    if (window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+      if (pBtn) pBtn.innerHTML = `<i class="fa-solid fa-pause mr-1"></i> Tạm dừng`;
+    } else if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.pause();
+      if (pBtn) pBtn.innerHTML = `<i class="fa-solid fa-play mr-1"></i> Tiếp tục`;
+    }
+  }
+}
+
+function toggleReviewScript() {
+  const box = document.getElementById('rev-script-box');
+  if (box) box.classList.toggle('hidden');
 }
 
 function checkReviewStation2() {
@@ -5080,7 +5134,7 @@ function checkReviewStation3() {
   if (!activeReviewCycle || !activeReviewCycle.reviewLesson) return;
   const lp = activeReviewCycle.reviewLesson.listeningPatterns;
   let score = 0;
-  [...lp.listeningQuestions, ...lp.patternPrompts].forEach(q => {
+  lp.listeningQuestions.forEach(q => {
     const sel = document.querySelector(`input[name="rev-s3-${q.id}"]:checked`);
     const fb = document.getElementById(`rev-fb-${q.id}`);
     const ok = sel && sel.value === q.ans;
@@ -5090,10 +5144,24 @@ function checkReviewStation3() {
       fb.classList.remove('hidden');
     }
   });
+  const dicts = lp.miniDictation || [];
+  dicts.forEach(d => {
+    const inp = (document.getElementById(`rev-dict-${d.id}`)?.value || '').trim().toLowerCase();
+    const fb = document.getElementById(`rev-fb-${d.id}`);
+    const ok = inp === d.ans.toLowerCase();
+    if (ok) score++;
+    if (fb) {
+      fb.innerHTML = ok ? `<span class="text-emerald-700 font-bold">✓ Nghe &amp; viết chính xác: "${d.ans}"</span>` : `<span class="text-rose-600 font-bold">✗ Từ đúng trong audio: "${d.ans}"</span>`;
+      fb.classList.remove('hidden');
+    }
+  });
   reviewState.st3Score = score;
-  reviewState.st3Max = lp.listeningQuestions.length + lp.patternPrompts.length;
+  reviewState.st3Max = lp.listeningQuestions.length + dicts.length;
   const scEl = document.getElementById('rev-st3-score');
   if (scEl) scEl.innerText = `Điểm Trạm 3: ${score}/${reviewState.st3Max}`;
+  // Mở khóa nút Xem Script sau khi đã bấm Chấm Trạm 3
+  const scriptBtn = document.getElementById('btn-rev-toggle-script');
+  if (scriptBtn) scriptBtn.classList.remove('hidden');
   updateReviewProgressUI();
 }
 
@@ -5142,7 +5210,7 @@ function openCycleReview(cycleId) {
       st2Score: 0,
       st2Max: rl.vocabPractice.oddOneOut.length + rl.vocabPractice.gapFill.length,
       st3Score: 0,
-      st3Max: rl.listeningPatterns.listeningQuestions.length + rl.listeningPatterns.patternPrompts.length,
+      st3Max: rl.listeningPatterns.listeningQuestions.length + (rl.listeningPatterns.miniDictation ? rl.listeningPatterns.miniDictation.length : rl.listeningPatterns.patternPrompts.length),
       recordedIds: {}
     };
 
@@ -5152,7 +5220,7 @@ function openCycleReview(cycleId) {
           <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-600">Bài học Review 4 Trạm • ${cycle.unitsLabel}</span>
           <h3 class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">${cycle.title} — Ôn tập trước khi thi</h3>
         </div>
-        <button onclick="document.getElementById('cycle-review-panel').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-xl"><i class="fa-solid fa-xmark"></i></button>
+        <button onclick="stopReviewAudio(); document.getElementById('cycle-review-panel').classList.add('hidden')" class="text-slate-400 hover:text-slate-700 text-xl"><i class="fa-solid fa-xmark"></i></button>
       </div>
 
       <!-- Progress bar -->
@@ -5228,16 +5296,21 @@ function openCycleReview(cycleId) {
         </div>
       </div>
 
-      <!-- TRẠM 3: MINI LISTENING & PATTERNS -->
+      <!-- TRẠM 3: LISTENING FOR DETAILS & MINI DICTATION -->
       <div id="rev-st-3" class="hidden space-y-4">
         <div class="p-4 rounded-2xl bg-blue-50 border border-blue-200 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div class="text-xs font-extrabold text-blue-900">3A. Mini Listening (Hội thoại Anna &amp; Ben — giọng Anh-Mỹ tự nhiên)</div>
-            <div class="text-[11px] text-blue-700">Bấm nghe rồi trả lời 3 câu hỏi ngắn bên dưới.</div>
+            <div class="text-xs font-extrabold text-blue-900">Listening (Hội thoại Anna &amp; Ben — giọng Anh-Mỹ tự nhiên)</div>
+            <div class="text-[11px] text-blue-700">Chuyển sang Trạm khác audio sẽ tự dừng. Script sẽ mở sau khi bấm Chấm bài.</div>
           </div>
-          <button onclick="playReviewListening()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow"><i class="fa-solid fa-headphones mr-1"></i> Nghe hội thoại</button>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="playReviewListening(1.0)" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow"><i class="fa-solid fa-play mr-1"></i> Nghe (1.0x)</button>
+            <button onclick="playReviewListening(0.8)" class="px-3.5 py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 text-xs font-extrabold"><i class="fa-solid fa-gauge-simple-low mr-1"></i> Nghe chậm (0.8x)</button>
+            <button id="btn-rev-pause" onclick="togglePauseReviewListening()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold"><i class="fa-solid fa-pause mr-1"></i> Tạm dừng</button>
+          </div>
         </div>
         <div class="space-y-2">
+          <div class="text-xs font-extrabold text-blue-800">3A. Listening for Gist — Nghe nắm ý chính:</div>
           ${rl.listeningPatterns.listeningQuestions.map(q => `
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
               <div class="text-xs font-bold text-slate-800">${q.q}</div>
@@ -5247,14 +5320,34 @@ function openCycleReview(cycleId) {
           `).join('')}
         </div>
         <div class="space-y-2 pt-2 border-t border-slate-100">
-          <div class="text-xs font-extrabold text-emerald-700">3B. Ôn nhanh mẫu câu giao tiếp (Units 1–7):</div>
-          ${rl.listeningPatterns.patternPrompts.map(q => `
+          <div class="text-xs font-extrabold text-indigo-700">3B. Listen &amp; Mini Dictation — Nghe kỹ âm &amp; chép đúng 1 từ vựng đã học:</div>
+          ${(rl.listeningPatterns.miniDictation || []).map(d => `
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-              <div class="text-xs font-bold text-slate-800">${q.q}</div>
-              <div class="flex gap-2">${q.options.map(opt => `<label class="px-3 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold cursor-pointer flex items-center gap-1.5"><input type="radio" name="rev-s3-${q.id}" value="${opt}"> ${opt}</label>`).join('')}</div>
-              <div id="rev-fb-${q.id}" class="hidden text-[11px]"></div>
+              <div class="text-xs sm:text-sm font-bold text-slate-800 flex flex-wrap items-center gap-1.5">
+                <span>${d.before}</span>
+                <input type="text" id="rev-dict-${d.id}" placeholder="gõ 1 từ..." class="w-32 px-2.5 py-1 bg-white border border-indigo-300 rounded-lg text-xs font-extrabold text-indigo-900 outline-none focus:ring-2 focus:ring-indigo-500">
+                <span>${d.after}</span>
+                <span class="text-[10px] font-semibold text-slate-400">(${d.hint})</span>
+              </div>
+              <div id="rev-fb-${d.id}" class="hidden text-[11px]"></div>
             </div>
           `).join('')}
+        </div>
+        <!-- Nút & Hộp Script chỉ mở sau khi bấm Chấm Trạm 3 -->
+        <div class="space-y-2">
+          <button id="btn-rev-toggle-script" onclick="toggleReviewScript()" class="hidden px-3.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-extrabold">
+            <i class="fa-regular fa-file-lines mr-1"></i> Hiện / Ẩn Script hội thoại để đối chiếu
+          </button>
+          <div id="rev-script-box" class="hidden p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-xs space-y-1.5">
+            ${(rl.listeningPatterns.scriptLines || []).map(l => `<div><strong class="text-indigo-800">${l.speaker}:</strong> ${l.text}</div>`).join('')}
+          </div>
+        </div>
+        <!-- Khung tham khảo nhanh mẫu câu -->
+        <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200 text-[11px] text-emerald-900 space-y-1">
+          <div class="font-extrabold"><i class="fa-solid fa-lightbulb text-amber-500 mr-1"></i> Mẫu câu tham khảo nhanh (Units 1–7):</div>
+          <div>• <em>Where are you from? → I am from Hanoi.</em></div>
+          <div>• <em>What is your brother like? → He is funny and confident.</em></div>
+          <div>• <em>What are you wearing? → I am wearing a white T-shirt.</em></div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
           <span id="rev-st3-score" class="text-xs font-extrabold text-emerald-700">Chưa chấm</span>
